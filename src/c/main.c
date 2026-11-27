@@ -1801,6 +1801,21 @@ static bool next_sun_event(time_t now, time_t *when, bool *rise) {
   return best != 0;
 }
 
+// The capitals' top row for the bottom bezel's middle item (cap px tall), centred in the case
+// below the window edge: with the Center tab edge, the raised middle section takes 3 px off it.
+static int middle_cap_y(int cap) {
+  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
+  return top + (PBL_DISPLAY_HEIGHT - top - cap) / 2;
+}
+
+// The bottom bezel's middle text, at middle_cap_y (no system-font fallback: digits, ':' and '-').
+static void draw_middle_text(GContext *ctx, const char *text, int x, GColor color) {
+  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
+  bezel_draw_text(BG_SMALL, text, x, middle_cap_y(BEZEL_CAP[BG_SMALL]), color);
+  graphics_release_frame_buffer(ctx, s_fb);
+  s_fb = NULL;
+}
+
 // The next sunrise or sunset on the bottom bezel, centred between the heart rate (ending at
 // `left`) and the label (starting at `right`): a half sun with an arrow up or down, and the time
 // in the heart rate's colour, in the bezel font's smaller size. Left out if it doesn't fit.
@@ -1826,10 +1841,10 @@ static void draw_sun_event(GContext *ctx, int left, int right) {
   const int tw = bezel_width(BG_SMALL, text, 60), w = ICON_W + GAP + tw;
   if (right - left - 2 * MARGIN < w) return;
   const int x = (left + right - w) / 2;
-  const int cap_y = PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - BEZEL_CAP[BG_SMALL]) / 2;  // as the text's
+  const int cap_y = middle_cap_y(BEZEL_CAP[BG_SMALL]);  // as the text's
   draw_icon(ctx, x, cap_y + (BEZEL_CAP[BG_SMALL] - (int)ARRAY_LENGTH(SUNRISE)) / 2, rise ? SUNRISE : SUNSET,
             ARRAY_LENGTH(SUNRISE), s_col[COL_HEART]);
-  draw_bezel_text(ctx, BAR_BOTTOM, BG_SMALL, text, x + ICON_W + GAP, tw, GTextAlignmentLeft, s_col[COL_HEART]);
+  draw_middle_text(ctx, text, x + ICON_W + GAP, s_col[COL_HEART]);
 }
 
 // The feels-like temperature on the bottom bezel, centred between the heart rate and the label
@@ -1847,10 +1862,10 @@ static void draw_feels_like(GContext *ctx, int left, int right) {
   const int tw = bezel_width(BG_SMALL, text, 60), w = ICON_W + GAP + tw + DEG_GAP + DEG_W;
   if (right - left - 2 * MARGIN < w) return;
   const int x = (left + right - w) / 2;
-  const int cap_y = PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - BEZEL_CAP[BG_SMALL]) / 2;  // as the text's
+  const int cap_y = middle_cap_y(BEZEL_CAP[BG_SMALL]);  // as the text's
   draw_icon(ctx, x, cap_y + (BEZEL_CAP[BG_SMALL] - (int)ARRAY_LENGTH(THERMO)) / 2, THERMO, ARRAY_LENGTH(THERMO),
             s_col[COL_HEART]);
-  draw_bezel_text(ctx, BAR_BOTTOM, BG_SMALL, text, x + ICON_W + GAP, tw, GTextAlignmentLeft, s_col[COL_HEART]);
+  draw_middle_text(ctx, text, x + ICON_W + GAP, s_col[COL_HEART]);
   draw_icon(ctx, x + ICON_W + GAP + tw + DEG_GAP, cap_y, DEGREE, ARRAY_LENGTH(DEGREE), s_col[COL_HEART]);
 }
 
