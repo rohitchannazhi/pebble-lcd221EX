@@ -1567,16 +1567,16 @@ static void draw_lcd_edges(void) {
 
 static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c, int density);
 static void draw_icon_1x(int x, int y, const char *const *rows, int n, GColor c);
+static void draw_icon_scaled(int x, int y, const char *const *rows, int n, int size, GColor c);
 
 // The weather layout's top row, right of the weekday: the current temperature in the digit style
-// (two digits WX_H px tall, a minus slot, the degree mark), and in the corner a small column of the
-// feels-like temperature (the bezel font's smaller digits and a degree mark) over a picture of the
-// weather (none while there is no recent weather). It reaches below the weekday.
+// (two digits WX_H px tall, a minus slot, the degree mark), and in the corner a column as tall as
+// it: the feels-like temperature (the bezel font's smaller digits and a degree mark) over a picture
+// of the weather (none while there is no recent weather).
 #define WX_H 34        // the temperature's height, from BOX_TOP
 #define WX_COL_R 194   // the corner column's right edge
-#define WX_PIC_W 26    // the picture's width (13 px drawn at twice the size)
 static void draw_weather_box(void) {
-  // 13x13 pictures, drawn at twice the size.
+  // 13x13 pictures, scaled to the room under the feels-like temperature.
   static const char *const SUN[] = { "......#......", ".#....#....#.", "..#.......#..", ".....###.....",
     "....#####....", "...#######...", "##.#######.##", "...#######...", "....#####....", ".....###.....",
     "..#.......#..", ".#....#....#.", "......#......" };
@@ -1616,27 +1616,31 @@ static void draw_weather_box(void) {
   const bool valid = weather_valid();
   const int temp = display_temp(s_weather.temp), v = abs(temp);
   const bool neg = valid && temp < 0;
-  // The corner column: the feels-like temperature, the picture centred under it.
+  // The temperature's height (its digits' ink).
+  const int th = font_active() ? font_height(FG_RANGE) : h, ty = y + (h - th) / 2;
+  // The corner column, as tall as the temperature: the feels-like temperature on top, the picture
+  // (its 13x13 grid scaled to the room left) centred under it.
   char feels[6];
   if (valid && s_weather.has_feels) snprintf(feels, sizeof(feels), "%d", display_temp(s_weather.feels));
   else snprintf(feels, sizeof(feels), "--");
   const int cap = BEZEL_CAP[BG_SMALL], fw = bezel_text_width(BG_SMALL, feels) + 1 + DEG_W;
-  const int col_w = fw > WX_PIC_W ? fw : WX_PIC_W, col_x = WX_COL_R - col_w;
+  const int pic = th - cap - PIC_GAP;  // the picture's size
+  const int col_w = fw > pic ? fw : pic;
+  const int col_x = WX_COL_R - col_w, right = col_x - 4;
   const int fx = col_x + (col_w - fw) / 2;
-  bezel_draw_text(BG_SMALL, feels, fx, y, ink);
-  draw_icon_1x(fx + fw - DEG_W, y, DEGREE, ARRAY_LENGTH(DEGREE), ink);
+  bezel_draw_text(BG_SMALL, feels, fx, ty, ink);
+  draw_icon_1x(fx + fw - DEG_W, ty, DEGREE, ARRAY_LENGTH(DEGREE), ink);
   const int c = s_weather.condition;
   if (valid && c > WX_NONE && c < WX_COUNT) {
-    draw_icon_2x(col_x + (col_w - WX_PIC_W) / 2, y + cap + PIC_GAP, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
+    const int ph = ICONS[c].n * pic / 13;  // shorter pictures stay shorter
+    draw_icon_scaled(col_x + (col_w - pic) / 2, ty + cap + PIC_GAP + (pic - ph) / 2, ICONS[c].rows, ICONS[c].n, pic, ink);
   }
   // The temperature, its degree mark ending `right`.
-  const int right = col_x - 4;
   if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
     char text[6];
     if (valid) snprintf(text, sizeof(text), "%d", temp);
     else snprintf(text, sizeof(text), "--");
-    const int tw = font_text_width(FG_RANGE, text);
-    font_draw_text(FG_RANGE, text, right - 9 - tw, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
+    font_draw_text(FG_RANGE, text, right - 9 - font_text_width(FG_RANGE, text), 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
     draw_dots(right - 7, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
   }
@@ -2092,6 +2096,19 @@ static void draw_indicator_active(GContext *ctx, const Indicator *ind) {
 
 // Icons (double-size pixel art), in one row: Bluetooth, charging and daylight saving time (the
 // sun), with PM as a label below them in 12-hour time. Faint dots when off.
+// A picture on a 13x13 grid, scaled (nearest pixel) to `size` px for the 13 rows, in full.
+static void draw_icon_scaled(int x, int y, const char *const *rows, int n, int size, GColor c) {
+  const int h = n * size / 13;
+  for (int r = 0; r < h; r++) {
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y + r);
+    const char *bits = rows[r * 13 / size];
+    for (int k = 0; k < size; k++) {
+      const int xx = x + k, src = k * 13 / size;
+      if (src < (int)strlen(bits) && bits[src] == '#' && xx >= row.min_x && xx <= row.max_x) row.data[xx] = c.argb;
+    }
+  }
+}
+
 // The same at its own size, in full.
 static void draw_icon_1x(int x, int y, const char *const *rows, int n, GColor c) {
   for (int r = 0; r < n; r++) {
