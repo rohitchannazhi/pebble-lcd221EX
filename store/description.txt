@@ -6,7 +6,7 @@ WHAT IT SHOWS
 - Top bezel: battery level and step count, or your own text instead of either
 - Bottom bezel: your latest heart rate, plus a text label of your choice
 - Indicators for phone connection, charging and daylight saving time; a line for the colon in Quiet Time
-- A weather picture, and the next sunrise or sunset or the feels-like temperature
+- The feels-like temperature, a weather picture, and the next sunrise or sunset
 
 SETTINGS
 Live preview. Black, silver or any color case, inverted colors, 14 digit styles (segments, dots, a font), divider, window edge and indicator styles, a color for every part of the face, backlight color, and vibration on phone disconnect or reconnect.

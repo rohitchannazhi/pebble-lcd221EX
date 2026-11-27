@@ -65,10 +65,6 @@ enum { EDGE_MATCH = 0, EDGE_TAB = 1, EDGE_NOTCHED = 2, EDGE_COUNT };
 // What marks today's low and high: tall arrows, triangles, or LO / HI.
 enum { MARKS_TALL = 0, MARKS_TRIANGLES = 1, MARKS_LOHI = 2, MARKS_COUNT };
 
-// The bottom bezel's middle: the next sunrise or sunset, the feels-like temperature, or nothing.
-// (0 and 1 are the old "Next sunrise or sunset" switch's off and on.)
-enum { MIDDLE_NONE = 0, MIDDLE_SUN = 1, MIDDLE_FEELS = 2, MIDDLE_COUNT };
-
 // Indicator styles: a pill per indicator, only the active ones, or icons.
 enum { IND_PILLS = 0, IND_ACTIVE = 1, IND_ICONS = 2, IND_COUNT };
 
@@ -107,7 +103,7 @@ typedef struct {
   // Added after that (older saves are shorter: these keep their defaults)
   uint8_t unused_weather_box;  // (was the "Weather layout" switch: that layout is the only one now)
   uint8_t lcd_dots;            // 1: the LCD background dotted (25%) in the unlit segments' colour
-  uint8_t bezel_middle;        // the bottom bezel's middle: MIDDLE_SUN, MIDDLE_FEELS or MIDDLE_NONE
+  uint8_t show_sun;            // 1: the next sunrise or sunset on the bottom bezel
   uint8_t show_phone_battery;  // 1: the phone's battery level in the top bezel's middle
   uint8_t night_mode;          // 1: the night colours from sunset to sunrise (see apply_theme)
   uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
@@ -1570,12 +1566,15 @@ static void draw_lcd_edges(void) {
 }
 
 static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c, int density);
+static void draw_icon_1x(int x, int y, const char *const *rows, int n, GColor c);
 
-// The weather layout's top row, right of the weekday: a picture of the weather and the current
-// temperature in the digit style (two digits WX_H px tall, a minus slot, the degree mark; no
-// picture while there is no recent weather). It reaches below the weekday, down to WX_H.
-#define WX_ICON_X 110  // the picture's left edge (or further right, clear of a font's weekday)
-#define WX_H 34        // from BOX_TOP
+// The weather layout's top row, right of the weekday: the current temperature in the digit style
+// (two digits WX_H px tall, a minus slot, the degree mark), and in the corner a small column of the
+// feels-like temperature (the bezel font's smaller digits and a degree mark) over a picture of the
+// weather (none while there is no recent weather). It reaches below the weekday.
+#define WX_H 34        // the temperature's height, from BOX_TOP
+#define WX_COL_R 194   // the corner column's right edge
+#define WX_PIC_W 26    // the picture's width (13 px drawn at twice the size)
 static void draw_weather_box(void) {
   // 13x13 pictures, drawn at twice the size.
   static const char *const SUN[] = { "......#......", ".#....#....#.", "..#.......#..", ".....###.....",
@@ -1610,42 +1609,47 @@ static void draw_weather_box(void) {
     [WX_SNOW] = { SNOW, ARRAY_LENGTH(SNOW) }, [WX_STORM] = { STORM, ARRAY_LENGTH(STORM) },
     [WX_FOG] = { FOG, ARRAY_LENGTH(FOG) },
   };
+  static const char *const DEGREE[] = { ".##.", "#..#", "#..#", ".##." };
+  enum { DEG_W = 4, PIC_GAP = 3 };
   const GColor ink = s_col[COL_RIGHT];
   const int y = BOX_TOP, h = WX_H;
   const bool valid = weather_valid();
   const int temp = display_temp(s_weather.temp), v = abs(temp);
   const bool neg = valid && temp < 0;
-  int icon_x = WX_ICON_X;
-  char text[6];
-  int tw = 0;
-  if (font_active()) {  // clear of the weekday and day of the month ("MON 05")
-    const int end = WEEKDAY_X + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]) + 4 + font_text_width(FG_WEEKDAY, "00");
-    if (end + 3 > icon_x) icon_x = end + 3;
-    if (valid) snprintf(text, sizeof(text), "%d", temp);
-    else snprintf(text, sizeof(text), "--");
-    tw = font_text_width(FG_RANGE, text);
-    // A wide temperature ("-12") moves the picture left, as far as the day of the month.
-    const int room = 182 - tw - 4 - 26;
-    if (room < icon_x) icon_x = room > end + 3 ? room : end + 3;
-  }
+  // The corner column: the feels-like temperature, the picture centred under it.
+  char feels[6];
+  if (valid && s_weather.has_feels) snprintf(feels, sizeof(feels), "%d", display_temp(s_weather.feels));
+  else snprintf(feels, sizeof(feels), "--");
+  const int cap = BEZEL_CAP[BG_SMALL], fw = bezel_text_width(BG_SMALL, feels) + 1 + DEG_W;
+  const int col_w = fw > WX_PIC_W ? fw : WX_PIC_W, col_x = WX_COL_R - col_w;
+  const int fx = col_x + (col_w - fw) / 2;
+  bezel_draw_text(BG_SMALL, feels, fx, y, ink);
+  draw_icon_1x(fx + fw - DEG_W, y, DEGREE, ARRAY_LENGTH(DEGREE), ink);
   const int c = s_weather.condition;
   if (valid && c > WX_NONE && c < WX_COUNT) {
-    draw_icon_2x(icon_x, y + (h - 2 * ICONS[c].n) / 2, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
+    draw_icon_2x(col_x + (col_w - WX_PIC_W) / 2, y + cap + PIC_GAP, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
   }
+  // The temperature, its degree mark ending `right`.
+  const int right = col_x - 4;
   if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
-    font_draw_text(FG_RANGE, text, 182 - tw, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
-    draw_dots(184, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+    char text[6];
+    if (valid) snprintf(text, sizeof(text), "%d", temp);
+    else snprintf(text, sizeof(text), "--");
+    const int tw = font_text_width(FG_RANGE, text);
+    font_draw_text(FG_RANGE, text, right - 9 - tw, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
+    draw_dots(right - 7, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
   }
   // The minus slot, then two digits 16 px wide (segments, or the 5x7 dot matrix).
+  const int x = right - 52;
   if (s_matrix) {
-    if (neg) draw_matrix_sign(139, y, h, false, 3, ink);
+    if (neg) draw_matrix_sign(x, y, h, false, 3, ink);
   } else {
-    draw_segments(139, y, 7, h, neg ? SEG_G : 0, SEG_G, ink);
+    draw_segments(x, y, 7, h, neg ? SEG_G : 0, SEG_G, ink);
   }
-  draw_digit(148, y, 16, h, !valid ? DIGIT_MINUS : v >= 10 ? v / 10 % 10 : DIGIT_BLANK, ink);
-  draw_digit(166, y, 16, h, !valid ? DIGIT_MINUS : v % 10, ink);
-  draw_dots(184, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+  draw_digit(x + 9, y, 16, h, !valid ? DIGIT_MINUS : v >= 10 ? v / 10 % 10 : DIGIT_BLANK, ink);
+  draw_digit(x + 27, y, 16, h, !valid ? DIGIT_MINUS : v % 10, ink);
+  draw_dots(x + 45, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
 }
 
 // The dotted LCD background: the unlit segments' colour on a quarter of the background's pixels
@@ -1847,28 +1851,6 @@ static void draw_sun_event(GContext *ctx, int left, int right) {
   draw_middle_text(ctx, text, x + ICON_W + GAP, s_col[COL_HEART]);
 }
 
-// The feels-like temperature on the bottom bezel, centred between the heart rate and the label
-// like the sunrise or sunset: a thermometer, the temperature and a degree mark, in the heart rate's
-// colour ("--" without recent weather). Left out if it doesn't fit.
-static void draw_feels_like(GContext *ctx, int left, int right) {
-  static const char *const THERMO[] = {
-    "..###..", "..#.#..", "..#.#..", "..###..", "..###..", "..###..", ".#####.", "#######", "#######", ".#####.",
-  };
-  static const char *const DEGREE[] = { ".##.", "#..#", "#..#", ".##." };
-  enum { ICON_W = 7, GAP = 3, DEG_GAP = 1, DEG_W = 4, MARGIN = 6 };
-  char text[8];
-  if (weather_valid() && s_weather.has_feels) snprintf(text, sizeof(text), "%d", display_temp(s_weather.feels));
-  else snprintf(text, sizeof(text), "--");
-  const int tw = bezel_width(BG_SMALL, text, 60), w = ICON_W + GAP + tw + DEG_GAP + DEG_W;
-  if (right - left - 2 * MARGIN < w) return;
-  const int x = (left + right - w) / 2;
-  const int cap_y = middle_cap_y(BEZEL_CAP[BG_SMALL]);  // as the text's
-  draw_icon(ctx, x, cap_y + (BEZEL_CAP[BG_SMALL] - (int)ARRAY_LENGTH(THERMO)) / 2, THERMO, ARRAY_LENGTH(THERMO),
-            s_col[COL_HEART]);
-  draw_middle_text(ctx, text, x + ICON_W + GAP, s_col[COL_HEART]);
-  draw_icon(ctx, x + ICON_W + GAP + tw + DEG_GAP, cap_y, DEGREE, ARRAY_LENGTH(DEGREE), s_col[COL_HEART]);
-}
-
 // Bottom bezel: a heart and the latest heart rate, the next sunrise or sunset, and the custom label.
 // The chance of rain in the next hour on the bottom bezel, in the label's place, while it is above
 // 0% (and the weather recent): a pill in the label's colour with a raindrop and the percentage,
@@ -1919,9 +1901,7 @@ static void draw_bottom_bezel(GContext *ctx) {
     draw_bezel_text(ctx, BAR_BOTTOM, g, s_settings.bezel_label, 70, 120, GTextAlignmentRight, s_col[COL_LABEL]);
     label_left = 190 - bezel_width(g, s_settings.bezel_label, 120);
   }
-  const int hr_right = 30 + bezel_width(g, hr_text, 40);
-  if (s_settings.bezel_middle == MIDDLE_SUN) draw_sun_event(ctx, hr_right, label_left);
-  else if (s_settings.bezel_middle == MIDDLE_FEELS) draw_feels_like(ctx, hr_right, label_left);
+  if (s_settings.show_sun) draw_sun_event(ctx, 30 + bezel_width(g, hr_text, 40), label_left);
 }
 
 #define INDICATORS 4  // BT, CHG, DST and (in 12-hour time) PM
@@ -2112,6 +2092,16 @@ static void draw_indicator_active(GContext *ctx, const Indicator *ind) {
 
 // Icons (double-size pixel art), in one row: Bluetooth, charging and daylight saving time (the
 // sun), with PM as a label below them in 12-hour time. Faint dots when off.
+// The same at its own size, in full.
+static void draw_icon_1x(int x, int y, const char *const *rows, int n, GColor c) {
+  for (int r = 0; r < n; r++) {
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y + r);
+    for (int k = 0; rows[r][k]; k++) {
+      if (rows[r][k] == '#' && x + k >= row.min_x && x + k <= row.max_x) row.data[x + k] = c.argb;
+    }
+  }
+}
+
 static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c, int density) {
   for (int r = 0; r < 2 * n; r++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y + r);
@@ -2505,9 +2495,8 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     s_settings.show_phone_battery = tuple_int(t) ? 1 : 0;
     settings_changed = true;
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_BezelMiddle))) {
-    const char *v = t->value->cstring;
-    s_settings.bezel_middle = strcmp(v, "feels") == 0 ? MIDDLE_FEELS : strcmp(v, "none") == 0 ? MIDDLE_NONE : MIDDLE_SUN;
+  if ((t = dict_find(iter, MESSAGE_KEY_ShowSun))) {
+    s_settings.show_sun = tuple_int(t) ? 1 : 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_Ghosts))) {
@@ -2590,7 +2579,7 @@ static void init(void) {
     .backlight = BACKLIGHT_SYSTEM,
     .vibe_disconnect = VIBE_DOUBLE,
     .vibe_connect = VIBE_SHORT,
-    .bezel_middle = MIDDLE_SUN,
+    .show_sun = 1,
     .show_phone_battery = 1,
     .show_rain = 1,
   };
@@ -2609,7 +2598,7 @@ static void init(void) {
   if (s_settings.range_marks >= MARKS_COUNT) s_settings.range_marks = MARKS_TALL;
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;
-  if (s_settings.bezel_middle >= MIDDLE_COUNT) s_settings.bezel_middle = MIDDLE_SUN;
+  if (s_settings.show_sun > 1) s_settings.show_sun = 1;
   if (s_settings.show_phone_battery > 1) s_settings.show_phone_battery = 1;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
