@@ -22,7 +22,7 @@ Version 1.4.0. Pebble Time 2 only (platform `emery`, 200x228 screen). Built and 
 | Time | Large 7-segment digits (PM is an indicator). During Quiet Time the colon is a line |
 | Low / high | Today's low and high temperature side by side, each after a mark (tall arrows, triangles or LO / HI) with a divider between them |
 | Indicators | In the bottom row's right box: **BT** phone connected, **CHG** charging (it becomes **FULL** once the battery is full and the watch is still on the charger), **DST** daylight saving time is in effect in your time zone, and in 12-hour time **PM** (lit after noon); as pills, only the active ones, or icons (settings). Inactive ones use the same faint gray as the unlit segments |
-| Bottom bezel | A heart and your latest heart rate, the next sunrise or sunset (a half sun with an arrow up or down, and the time, a little smaller; it can be turned off), and a text label |
+| Bottom bezel | A heart and your latest heart rate, in the middle the next sunrise or sunset (a half sun with an arrow up or down, and the time, a little smaller) or the feels-like temperature (a thermometer), and a text label |
 
 Notes:
 
@@ -51,14 +51,13 @@ heart rate and weather are sample values.
 | | Leading zero in 12-hour time | Off. On shows 07:05 instead of 7:05. Not shown while 24-hour is selected |
 | | Min / max marks | **Tall arrows** (↓ beside the low, ↑ beside the high), Triangles, LO / HI. Below zero the minus goes before the number (above the triangle with Triangles) |
 | Temperature | Temperature unit | **Follow watch** (Fahrenheit when the watch uses imperial units, otherwise Celsius), Celsius, Fahrenheit |
-| | Feels-like temperature | Off. On: the temperature next to the weekday is the feels-like one (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in); today's low and high stay the actual ones |
 | Top bezel | Show battery level | On. When off, the left text is shown instead |
 | | Left text | `30 DAY BATT` (up to 19 characters, capitals; only shown while the battery level is off) |
 | | Show step count | On. When off, the right text is shown instead |
 | | Right text | `WR 3ATM` (up to 19 characters, capitals; only shown while the step count is off) |
 | | Phone battery | On. The phone's battery level in the middle, in the bezel font's smallest size (9 px), a row higher than centred to stay clear of the Center tab edge. Left out when the phone is disconnected, when the long custom texts leave no room, or where the Pebble app can't read the level (iPhones) |
 | Bottom bezel | Label | `PEBBLE` (up to 12 characters, capitals; empty for none) |
-| | Next sunrise or sunset | On (left out when the label leaves no room) |
+| | Middle | **Next sunrise or sunset**, Feels-like temperature (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in), Nothing. Left out when the label leaves no room |
 | Appearance | Case color | **Black**, Silver, Custom color... (a colour picker; the top and bottom bar text turns white or black to stay readable on it). Applies with custom colors too |
 | | Inverted colors | Off, On (light digits on a dark LCD, like a negative-display watch; the case keeps its color) |
 | | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines and window edge, a light blue BT and an amber DST, in the Night digit style: **Same as day** (the day's digit style, except the dotted ones, too faint in these colours: 7-segment instead), or any of the other styles; the day's style comes back at sunrise. Custom colors and Inverted colors apply in the day |

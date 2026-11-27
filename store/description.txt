@@ -4,9 +4,9 @@ WHAT IT SHOWS
 - Time (12 or 24 hour, with the PM marker), weekday and day of the month (MON 05)
 - Today's low and high temperature, and the current temperature (C or F, or follow your watch)
 - Top bezel: battery level and step count, or your own text instead of either
-- Bottom bezel: a heart and your latest heart rate, plus a text label of your choice
-- Indicators for phone connection, charging and daylight saving time; the colon turns into a line during Quiet Time
-- A picture of the weather, and the next sunrise or sunset
+- Bottom bezel: your latest heart rate, plus a text label of your choice
+- Indicators for phone connection, charging and daylight saving time; a line for the colon in Quiet Time
+- A weather picture, and the next sunrise or sunset or the feels-like temperature
 
 SETTINGS
 Live preview. Black, silver or any color case, inverted colors, 14 digit styles (segments, dots, a font), divider, window edge and indicator styles, a color for every part of the face, backlight color, and vibration on phone disconnect or reconnect.

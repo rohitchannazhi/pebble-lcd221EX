@@ -65,6 +65,10 @@ enum { EDGE_MATCH = 0, EDGE_TAB = 1, EDGE_NOTCHED = 2, EDGE_COUNT };
 // What marks today's low and high: tall arrows, triangles, or LO / HI.
 enum { MARKS_TALL = 0, MARKS_TRIANGLES = 1, MARKS_LOHI = 2, MARKS_COUNT };
 
+// The bottom bezel's middle: the next sunrise or sunset, the feels-like temperature, or nothing.
+// (0 and 1 are the old "Next sunrise or sunset" switch's off and on.)
+enum { MIDDLE_NONE = 0, MIDDLE_SUN = 1, MIDDLE_FEELS = 2, MIDDLE_COUNT };
+
 // Indicator styles: a pill per indicator, only the active ones, or icons.
 enum { IND_PILLS = 0, IND_ACTIVE = 1, IND_ICONS = 2, IND_COUNT };
 
@@ -103,12 +107,11 @@ typedef struct {
   // Added after that (older saves are shorter: these keep their defaults)
   uint8_t unused_weather_box;  // (was the "Weather layout" switch: that layout is the only one now)
   uint8_t lcd_dots;            // 1: the LCD background dotted (25%) in the unlit segments' colour
-  uint8_t show_sun;            // 1: the next sunrise or sunset on the bottom bezel
+  uint8_t bezel_middle;        // the bottom bezel's middle: MIDDLE_SUN, MIDDLE_FEELS or MIDDLE_NONE
   uint8_t show_phone_battery;  // 1: the phone's battery level in the top bezel's middle
   uint8_t night_mode;          // 1: the night colours from sunset to sunrise (see apply_theme)
   uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
-  uint8_t feels_like;          // 1: the weather shows the feels-like temperature (see shown_temp)
 } Settings;
 
 typedef struct {
@@ -760,11 +763,6 @@ static bool range_valid(void) {
   if (!weather_valid() || !s_weather.has_range) return false;
   const time_t updated = s_weather.updated;
   return localtime(&updated)->tm_yday == s_now.tm_yday;
-}
-
-// The temperature next to the weekday: the feels-like one if chosen (and sent), else the actual.
-static int shown_temp(void) {
-  return s_settings.feels_like && s_weather.has_feels ? s_weather.feels : s_weather.temp;
 }
 
 static void update_heart_rate(void) {
@@ -1615,7 +1613,7 @@ static void draw_weather_box(void) {
   const GColor ink = s_col[COL_RIGHT];
   const int y = BOX_TOP, h = WX_H;
   const bool valid = weather_valid();
-  const int temp = display_temp(shown_temp()), v = abs(temp);
+  const int temp = display_temp(s_weather.temp), v = abs(temp);
   const bool neg = valid && temp < 0;
   int icon_x = WX_ICON_X;
   char text[6];
@@ -1834,6 +1832,28 @@ static void draw_sun_event(GContext *ctx, int left, int right) {
   draw_bezel_text(ctx, BAR_BOTTOM, BG_SMALL, text, x + ICON_W + GAP, tw, GTextAlignmentLeft, s_col[COL_HEART]);
 }
 
+// The feels-like temperature on the bottom bezel, centred between the heart rate and the label
+// like the sunrise or sunset: a thermometer, the temperature and a degree mark, in the heart rate's
+// colour ("--" without recent weather). Left out if it doesn't fit.
+static void draw_feels_like(GContext *ctx, int left, int right) {
+  static const char *const THERMO[] = {
+    "..###..", "..#.#..", "..#.#..", "..###..", "..###..", "..###..", ".#####.", "#######", "#######", ".#####.",
+  };
+  static const char *const DEGREE[] = { ".##.", "#..#", "#..#", ".##." };
+  enum { ICON_W = 7, GAP = 3, DEG_GAP = 1, DEG_W = 4, MARGIN = 6 };
+  char text[8];
+  if (weather_valid() && s_weather.has_feels) snprintf(text, sizeof(text), "%d", display_temp(s_weather.feels));
+  else snprintf(text, sizeof(text), "--");
+  const int tw = bezel_width(BG_SMALL, text, 60), w = ICON_W + GAP + tw + DEG_GAP + DEG_W;
+  if (right - left - 2 * MARGIN < w) return;
+  const int x = (left + right - w) / 2;
+  const int cap_y = PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - BEZEL_CAP[BG_SMALL]) / 2;  // as the text's
+  draw_icon(ctx, x, cap_y + (BEZEL_CAP[BG_SMALL] - (int)ARRAY_LENGTH(THERMO)) / 2, THERMO, ARRAY_LENGTH(THERMO),
+            s_col[COL_HEART]);
+  draw_bezel_text(ctx, BAR_BOTTOM, BG_SMALL, text, x + ICON_W + GAP, tw, GTextAlignmentLeft, s_col[COL_HEART]);
+  draw_icon(ctx, x + ICON_W + GAP + tw + DEG_GAP, cap_y, DEGREE, ARRAY_LENGTH(DEGREE), s_col[COL_HEART]);
+}
+
 // Bottom bezel: a heart and the latest heart rate, the next sunrise or sunset, and the custom label.
 // The chance of rain in the next hour on the bottom bezel, in the label's place, while it is above
 // 0% (and the weather recent): a pill in the label's colour with a raindrop and the percentage,
@@ -1884,7 +1904,9 @@ static void draw_bottom_bezel(GContext *ctx) {
     draw_bezel_text(ctx, BAR_BOTTOM, g, s_settings.bezel_label, 70, 120, GTextAlignmentRight, s_col[COL_LABEL]);
     label_left = 190 - bezel_width(g, s_settings.bezel_label, 120);
   }
-  if (s_settings.show_sun) draw_sun_event(ctx, 30 + bezel_width(g, hr_text, 40), label_left);
+  const int hr_right = 30 + bezel_width(g, hr_text, 40);
+  if (s_settings.bezel_middle == MIDDLE_SUN) draw_sun_event(ctx, hr_right, label_left);
+  else if (s_settings.bezel_middle == MIDDLE_FEELS) draw_feels_like(ctx, hr_right, label_left);
 }
 
 #define INDICATORS 4  // BT, CHG, DST and (in 12-hour time) PM
@@ -2393,10 +2415,6 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     s_settings.temp_unit = strcmp(u, "C") == 0 ? UNIT_C : strcmp(u, "F") == 0 ? UNIT_F : UNIT_AUTO;
     settings_changed = true;
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_ShowFeelsLike))) {
-    s_settings.feels_like = tuple_int(t) ? 1 : 0;
-    settings_changed = true;
-  }
   // Top bezel
   if ((t = dict_find(iter, MESSAGE_KEY_ShowBattery))) {
     s_settings.show_battery = tuple_int(t);
@@ -2472,8 +2490,9 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     s_settings.show_phone_battery = tuple_int(t) ? 1 : 0;
     settings_changed = true;
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_ShowSun))) {
-    s_settings.show_sun = tuple_int(t) ? 1 : 0;
+  if ((t = dict_find(iter, MESSAGE_KEY_BezelMiddle))) {
+    const char *v = t->value->cstring;
+    s_settings.bezel_middle = strcmp(v, "feels") == 0 ? MIDDLE_FEELS : strcmp(v, "none") == 0 ? MIDDLE_NONE : MIDDLE_SUN;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_Ghosts))) {
@@ -2556,7 +2575,7 @@ static void init(void) {
     .backlight = BACKLIGHT_SYSTEM,
     .vibe_disconnect = VIBE_DOUBLE,
     .vibe_connect = VIBE_SHORT,
-    .show_sun = 1,
+    .bezel_middle = MIDDLE_SUN,
     .show_phone_battery = 1,
     .show_rain = 1,
   };
@@ -2575,11 +2594,10 @@ static void init(void) {
   if (s_settings.range_marks >= MARKS_COUNT) s_settings.range_marks = MARKS_TALL;
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;
-  if (s_settings.show_sun > 1) s_settings.show_sun = 1;
+  if (s_settings.bezel_middle >= MIDDLE_COUNT) s_settings.bezel_middle = MIDDLE_SUN;
   if (s_settings.show_phone_battery > 1) s_settings.show_phone_battery = 1;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
-  if (s_settings.feels_like > 1) s_settings.feels_like = 0;
   if (s_settings.night_digits > DIGITS_COUNT || (s_settings.night_digits && dotted_style(s_settings.night_digits - 1))) {
     s_settings.night_digits = 0;
   }

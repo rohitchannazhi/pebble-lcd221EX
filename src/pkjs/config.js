@@ -75,11 +75,6 @@ module.exports = [
           { "label": "Celsius", "value": "C" },
           { "label": "Fahrenheit", "value": "F" }
         ]
-      },
-      {
-        "type": "toggle", "messageKey": "ShowFeelsLike", "label": "Feels-like temperature",
-        "defaultValue": false,
-        "description": "The temperature next to the weekday is the feels-like one: the wind chill (or the heat and humidity) counted in. Today's low and high stay the actual ones."
       }
     ]
   },
@@ -122,9 +117,13 @@ module.exports = [
         "attributes": { "maxlength": 12, "autocapitalize": "characters" }
       },
       {
-        "type": "toggle", "messageKey": "ShowSun", "label": "Next sunrise or sunset",
-        "defaultValue": true,
-        "description": "Between the heart rate and the label, with a sun rising or setting (left out when the label leaves no room). From the weather service, for your location."
+        "type": "select", "messageKey": "BezelMiddle", "label": "Middle", "defaultValue": "sun",
+        "description": "Between the heart rate and the label (left out when the label leaves no room). Next sunrise or sunset: with a sun rising or setting. Feels-like temperature: with a thermometer, the wind chill (or the heat and humidity) counted in. Both from the weather service, for your location.",
+        "options": [
+          { "label": "Next sunrise or sunset", "value": "sun" },
+          { "label": "Feels-like temperature", "value": "feels" },
+          { "label": "Nothing", "value": "none" }
+        ]
       }
     ]
   },
