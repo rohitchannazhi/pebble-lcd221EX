@@ -106,8 +106,9 @@ typedef struct {
   uint8_t show_sun;            // 1: the next sunrise or sunset on the bottom bezel
   uint8_t show_phone_battery;  // 1: the phone's battery level in the top bezel's middle
   uint8_t night_mode;          // 1: the night colours from sunset to sunrise (see apply_theme)
-  uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) among the indicators
+  uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
+  uint8_t feels_like;          // 1: the weather shows the feels-like temperature (see shown_temp)
 } Settings;
 
 typedef struct {
@@ -119,6 +120,8 @@ typedef struct {
   uint8_t condition;           // WX_NONE or the picture for the current weather (the weather layout)
   time_t sun[4];               // today's sunrise and sunset, then tomorrow's (0: not known)
   uint8_t rain;                // the chance of rain in the next hour (percent) + 1; 0: not known
+  uint8_t has_feels;           // 1: feels came with the last reading
+  int16_t feels;               // the feels-like temperature, tenths of a degree Celsius
 } Weather;
 
 // The weather layout's pictures (sent by the phone as "Condition", from Open-Meteo's weather code).
@@ -757,6 +760,11 @@ static bool range_valid(void) {
   if (!weather_valid() || !s_weather.has_range) return false;
   const time_t updated = s_weather.updated;
   return localtime(&updated)->tm_yday == s_now.tm_yday;
+}
+
+// The temperature next to the weekday: the feels-like one if chosen (and sent), else the actual.
+static int shown_temp(void) {
+  return s_settings.feels_like && s_weather.has_feels ? s_weather.feels : s_weather.temp;
 }
 
 static void update_heart_rate(void) {
@@ -1607,22 +1615,26 @@ static void draw_weather_box(void) {
   const GColor ink = s_col[COL_RIGHT];
   const int y = BOX_TOP, h = WX_H;
   const bool valid = weather_valid();
-  const int temp = display_temp(s_weather.temp), v = abs(temp);
+  const int temp = display_temp(shown_temp()), v = abs(temp);
   const bool neg = valid && temp < 0;
   int icon_x = WX_ICON_X;
+  char text[6];
+  int tw = 0;
   if (font_active()) {  // clear of the weekday and day of the month ("MON 05")
     const int end = WEEKDAY_X + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]) + 4 + font_text_width(FG_WEEKDAY, "00");
     if (end + 3 > icon_x) icon_x = end + 3;
+    if (valid) snprintf(text, sizeof(text), "%d", temp);
+    else snprintf(text, sizeof(text), "--");
+    tw = font_text_width(FG_RANGE, text);
+    // A wide temperature ("-12") moves the picture left, as far as the day of the month.
+    const int room = 182 - tw - 4 - 26;
+    if (room < icon_x) icon_x = room > end + 3 ? room : end + 3;
   }
   const int c = s_weather.condition;
   if (valid && c > WX_NONE && c < WX_COUNT) {
     draw_icon_2x(icon_x, y + (h - 2 * ICONS[c].n) / 2, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
   }
   if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
-    char text[6];
-    if (valid) snprintf(text, sizeof(text), "%d", temp);
-    else snprintf(text, sizeof(text), "--");
-    const int tw = font_text_width(FG_RANGE, text);
     font_draw_text(FG_RANGE, text, 182 - tw, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
     draw_dots(184, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
@@ -2321,6 +2333,12 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
       changed |= (time_t)tuple_int(t) != s_weather.sun[i];
       s_weather.sun[i] = (time_t)tuple_int(t);
     }
+    Tuple *feels = dict_find(iter, MESSAGE_KEY_FeelsLike);  // tenths of a degree Celsius
+    const uint8_t has_feels = feels ? 1 : 0;
+    const int16_t feels_value = feels ? (int16_t)tuple_int(feels) : 0;
+    changed |= has_feels != s_weather.has_feels || feels_value != s_weather.feels;
+    s_weather.has_feels = has_feels;
+    s_weather.feels = feels_value;
     if ((t = dict_find(iter, MESSAGE_KEY_Rain))) {  // the chance of rain in the next hour, percent
       const int v = tuple_int(t);
       const uint8_t rain = v >= 0 && v <= 100 ? v + 1 : 0;
@@ -2373,6 +2391,10 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   if ((t = dict_find(iter, MESSAGE_KEY_TempUnit))) {
     const char *u = t->value->cstring;
     s_settings.temp_unit = strcmp(u, "C") == 0 ? UNIT_C : strcmp(u, "F") == 0 ? UNIT_F : UNIT_AUTO;
+    settings_changed = true;
+  }
+  if ((t = dict_find(iter, MESSAGE_KEY_ShowFeelsLike))) {
+    s_settings.feels_like = tuple_int(t) ? 1 : 0;
     settings_changed = true;
   }
   // Top bezel
@@ -2557,6 +2579,7 @@ static void init(void) {
   if (s_settings.show_phone_battery > 1) s_settings.show_phone_battery = 1;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
+  if (s_settings.feels_like > 1) s_settings.feels_like = 0;
   if (s_settings.night_digits > DIGITS_COUNT || (s_settings.night_digits && dotted_style(s_settings.night_digits - 1))) {
     s_settings.night_digits = 0;
   }
@@ -2565,6 +2588,7 @@ static void init(void) {
   if (s_weather.has_range > 1) s_weather.has_range = 0;
   if (s_weather.condition >= WX_COUNT) s_weather.condition = WX_NONE;
   if (s_weather.rain > 101) s_weather.rain = 0;
+  if (s_weather.has_feels > 1) s_weather.has_feels = 0;
   s_colors.enabled = 0;
   memcpy(s_colors.argb, COLOR_DEFAULTS, sizeof(s_colors.argb));
   // (Only data of the colours' own size: the key once held Settings by mistake.)

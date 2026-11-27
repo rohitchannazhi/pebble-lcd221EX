@@ -322,7 +322,12 @@ __attribute__((export_name("preview_init"))) void preview_init(void) {
                          .sun = { midnight + 25080, midnight + 67320, midnight + 86400 + 25020, midnight + 86400 + 67380 } };
   s_phone_battery = 64;
   s_weather.rain = 61;  // 60%: lit, so it shows in every indicator style
+  s_weather.has_feels = 1;
+  s_weather.feels = 142;  // feels like 14.2 degrees
 }
+
+// Another sample feels-like temperature (tenths of a degree Celsius), after preview_init().
+__attribute__((export_name("preview_feels"))) void preview_feels(int feels) { s_weather.feels = feels; }
 
 // Another chance of rain (percent; -1: not known), after preview_init().
 __attribute__((export_name("preview_rain"))) void preview_rain(int percent) { s_weather.rain = percent + 1; }

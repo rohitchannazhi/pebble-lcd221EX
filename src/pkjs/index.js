@@ -45,7 +45,7 @@ function fetchWeather(minAgeMs) {
     var url = 'https://api.open-meteo.com/v1/forecast' +
       '?latitude=' + pos.coords.latitude.toFixed(3) +
       '&longitude=' + pos.coords.longitude.toFixed(3) +
-      '&current=temperature_2m,weather_code,is_day' +
+      '&current=temperature_2m,apparent_temperature,weather_code,is_day' +
       '&daily=temperature_2m_min,temperature_2m_max,sunrise,sunset' +
       '&hourly=precipitation_probability&forecast_hours=2' +  // this hour and the next
       '&forecast_days=2&timezone=auto' +  // "today" is the local day where the phone is
@@ -58,6 +58,8 @@ function fetchWeather(minAgeMs) {
         var msg = {
           Temp: Math.round(cur.temperature_2m * 10)  // tenths of a degree Celsius; the watch converts
         };
+        // Feels like: the temperature with the wind chill, or the heat and humidity, counted in.
+        if (typeof cur.apparent_temperature === 'number') msg.FeelsLike = Math.round(cur.apparent_temperature * 10);
         var daily = data.daily;
         var lo = daily && daily.temperature_2m_min && daily.temperature_2m_min[0];
         var hi = daily && daily.temperature_2m_max && daily.temperature_2m_max[0];

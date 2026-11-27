@@ -51,6 +51,7 @@ heart rate and weather are sample values.
 | | Leading zero in 12-hour time | Off. On shows 07:05 instead of 7:05. Not shown while 24-hour is selected |
 | | Min / max marks | **Tall arrows** (↓ beside the low, ↑ beside the high), Triangles, LO / HI. Below zero the minus goes before the number (above the triangle with Triangles) |
 | Temperature | Temperature unit | **Follow watch** (Fahrenheit when the watch uses imperial units, otherwise Celsius), Celsius, Fahrenheit |
+| | Feels-like temperature | Off. On: the temperature next to the weekday is the feels-like one (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in); today's low and high stay the actual ones |
 | Top bezel | Show battery level | On. When off, the left text is shown instead |
 | | Left text | `30 DAY BATT` (up to 19 characters, capitals; only shown while the battery level is off) |
 | | Show step count | On. When off, the right text is shown instead |

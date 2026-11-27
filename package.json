@@ -21,6 +21,7 @@
     "messageKeys": [
       "Temp",
       "TempMin",
+      "FeelsLike",
       "TempMax",
       "Condition",
       "Sunrise",
@@ -33,6 +34,7 @@
       "TimeZero",
       "TimeZero12",
       "TempUnit",
+      "ShowFeelsLike",
       "ShowBattery",
       "TopLeftText",
       "ShowSteps",

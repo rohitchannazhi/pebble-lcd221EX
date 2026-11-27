@@ -75,6 +75,11 @@ module.exports = [
           { "label": "Celsius", "value": "C" },
           { "label": "Fahrenheit", "value": "F" }
         ]
+      },
+      {
+        "type": "toggle", "messageKey": "ShowFeelsLike", "label": "Feels-like temperature",
+        "defaultValue": false,
+        "description": "The temperature next to the weekday is the feels-like one: the wind chill (or the heat and humidity) counted in. Today's low and high stay the actual ones."
       }
     ]
   },
@@ -208,7 +213,7 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "IndicatorStyle", "label": "Indicators", "defaultValue": "pills",
-        "description": "How BT, CHG, DST and (in 12-hour time) PM are shown next to the weekday. During Quiet Time the colon of the time is a line.",
+        "description": "How BT, CHG, DST and (in 12-hour time) PM are shown in the bottom row's right box. During Quiet Time the colon of the time is a line.",
         "options": [
           { "label": "Pills", "value": "pills" },
           { "label": "Active only", "value": "active" },
