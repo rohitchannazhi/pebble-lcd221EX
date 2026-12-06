@@ -99,11 +99,6 @@ module.exports = [
         "defaultValue": "WR 3ATM",
         "description": "Shown instead of the step count, in capitals. Leave empty for none.",
         "attributes": { "maxlength": 19, "autocapitalize": "characters" }
-      },
-      {
-        "type": "toggle", "messageKey": "ShowPhoneBattery", "label": "Phone battery",
-        "defaultValue": true,
-        "description": "Your phone's battery level in the middle, small (while the phone is connected; left out when the texts leave no room). Needs a phone whose Pebble app can read its battery level (Android)."
       }
     ]
   },
@@ -115,11 +110,6 @@ module.exports = [
         "type": "input", "messageKey": "BezelLabel", "label": "Label", "defaultValue": "PEBBLE",
         "description": "Text on the right of the bottom bezel, shown in capitals. Leave empty for none.",
         "attributes": { "maxlength": 12, "autocapitalize": "characters" }
-      },
-      {
-        "type": "toggle", "messageKey": "ShowSun", "label": "Next sunrise or sunset",
-        "defaultValue": true,
-        "description": "Between the heart rate and the label, with a sun rising or setting (left out when the label leaves no room). From the weather service, for your location."
       }
     ]
   },
@@ -208,7 +198,7 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "IndicatorStyle", "label": "Indicators", "defaultValue": "pills",
-        "description": "How BT, CHG and (in 12-hour time) PM are shown in the bottom row's right box. During Quiet Time the colon of the time is a line.",
+        "description": "How BT and (in 12-hour time) PM are shown in the bottom row's right box. During Quiet Time the colon of the time is a line.",
         "options": [
           { "label": "Pills", "value": "pills" },
           { "label": "Active only", "value": "active" },
@@ -278,7 +268,6 @@ module.exports = [
       colorHeading("Weekday and indicators"),
       colorItem("ColWeekday", "Weekday and day", "000000"),
       colorItem("ColBt", "BT", "000000"),
-      colorItem("ColChg", "CHG / FULL", "000000"),
       colorItem("ColPm", "PM", "000000"),
       colorHeading("Time"),
       colorItem("ColHours", "Hour digits", "000000"),

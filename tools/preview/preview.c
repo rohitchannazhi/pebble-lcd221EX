@@ -320,7 +320,6 @@ __attribute__((export_name("preview_init"))) void preview_init(void) {
   s_weather = (Weather){ .temp = 174, .temp_min = -32, .temp_max = 214, .has_range = 1, .updated = s_time,
                          .condition = WX_PARTLY,
                          .sun = { midnight + 25080, midnight + 67320, midnight + 86400 + 25020, midnight + 86400 + 67380 } };
-  s_phone_battery = 64;
   s_weather.rain = 61;  // 60%: lit, so it shows in every indicator style
   s_weather.has_feels = 1;
   s_weather.feels = 142;  // feels like 14.2 degrees

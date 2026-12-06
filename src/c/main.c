@@ -103,8 +103,8 @@ typedef struct {
   // Added after that (older saves are shorter: these keep their defaults)
   uint8_t unused_weather_box;  // (was the "Weather layout" switch: that layout is the only one now)
   uint8_t lcd_dots;            // 1: the LCD background dotted (25%) in the unlit segments' colour
-  uint8_t show_sun;            // 1: the next sunrise or sunset on the bottom bezel
-  uint8_t show_phone_battery;  // 1: the phone's battery level in the top bezel's middle
+  uint8_t unused_sun;          // (was the next sunrise or sunset on the bottom bezel)
+  uint8_t unused_phone_battery;  // (was the phone's battery level in the top bezel's middle)
   uint8_t night_mode;          // 1: the night colours from sunset to sunrise (see apply_theme)
   uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
@@ -132,7 +132,7 @@ enum { WX_NONE = 0, WX_SUN, WX_MOON, WX_PARTLY, WX_PARTLY_NIGHT, WX_CLOUD, WX_RA
 typedef enum {
   COL_CASE, COL_TOP_LEFT, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // case and what is printed on it
   COL_EDGE, COL_LCD, COL_UNLIT,                                            // the LCD window
-  COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_FRAME, COL_SIG, COL_MUTE: unused)
+  COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_FRAME, COL_CHG, COL_SIG, COL_MUTE: unused)
   COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,                               // the time
   COL_DST, COL_DATE, COL_RULES, COL_RIGHT,                                 // bottom row of the LCD (COL_DST: unused)
   COL_COUNT
@@ -203,7 +203,6 @@ static BatteryChargeState s_battery;
 static bool s_connected;
 static int s_steps = -1;
 static int s_hr = -1;  // latest heart rate in BPM, -1 if unavailable
-static int s_phone_battery = -1;  // the phone's battery level (0-100) as the phone last sent it, -1 if not
 
 // Theme (see apply_theme). Normal: black ink on a white LCD. Inverted: white ink
 // on a black LCD. Custom colors: whatever the settings page says. Either way every
@@ -1286,13 +1285,13 @@ static const char DEGREE_BITS[] =
 // thermometer, or LO / HI / FL: range_marks), a narrow slot for the "1" of 100+ and two digits; no
 // degree mark (the top row's temperature has one, and the space goes to bigger digits). Below
 // zero, the minus goes before the number (above the mark with triangles).
-#define RANGE_DIGIT_W 14
+#define RANGE_DIGIT_W 13
 #define RANGE_DIGIT_H 30
-#define RANGE_LOW_X 2     // left edge of the low's mark
-#define RANGE_HIGH_X 56   // the high's
+#define RANGE_LOW_X 4     // left edge of the low's mark (each is 45 px wide, clear of corner brackets)
+#define RANGE_HIGH_X 57   // the high's
 #define RANGE_FEELS_X 110 // and the feels-like temperature's
 #define RANGE_DIV_X 53    // the dividers between them
-#define RANGE_DIV2_X 107
+#define RANGE_DIV2_X 106
 enum { RANGE_LOW, RANGE_HIGH, RANGE_FEELS };
 // A filled vertical arrow, its tip up or down, centred on cx: `total` rows, of which `head` are the
 // head (widening to `head_w`) and the rest a `shaft` px wide shaft.
@@ -1344,7 +1343,7 @@ static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
   static const char *const LETTERS[] = { "LO", "HI", "FL" };
   const int h = font_active() ? font_height(FG_RANGE) : RANGE_DIGIT_H, w = RANGE_DIGIT_W;
   const int y = row3_base(h) - h, cy = y + h / 2;  // the digits' top and middle
-  const int d1 = x + 18, d2 = x + 34;  // the digits
+  const int d1 = x + 17, d2 = x + 32;  // the digits
   const bool high = kind == RANGE_HIGH, feels = kind == RANGE_FEELS;
   int temp = display_temp(t10), v = abs(temp);
   bool neg = valid && temp < 0, hundred = valid && v >= 100;
@@ -1380,7 +1379,7 @@ static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
     else snprintf(text, sizeof(text), "--");
     const bool bar = neg && minus_before;
     const int mark_end = s_settings.range_marks == MARKS_LOHI ? x + font_text_width(FG_LABEL, "LO") + 2 : x + 12;
-    int right = x + 48;
+    int right = x + 45;
     const int start = right - font_text_width(FG_RANGE, text) - (bar ? 7 : 0);
     if (start < mark_end) right += mark_end - start < 5 ? mark_end - start : 5;
     font_draw_text(FG_RANGE, text, right - 40, 40, y + h, ALIGN_RIGHT, ink, DENSITY_FULL);
@@ -1402,7 +1401,7 @@ static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
   draw_digit(d2, y, w, h, v % 10, ink);
   if (neg && minus_before && v >= 10) {  // (clear of LO / HI, which is wider than an arrow)
     if (s_settings.range_marks == MARKS_LOHI) fill(x + 15, cy - 1, 2, 3, ink, false);
-    else fill(x + 13, cy - 1, 4, 3, ink, false);
+    else fill(x + 13, cy - 1, 3, 3, ink, false);
   }
 }
 
@@ -1733,26 +1732,6 @@ static void draw_battery_icon(GContext *ctx, int x, int y, GColor ink) {
   if (s_battery.is_charging) draw_icon(ctx, x + 7, y + 2, BOLT, 5, fill > 6 ? s_col[COL_CASE] : ink);
 }
 
-// The phone's battery level in the middle of the top bezel, between the left text (ending at
-// `left`) and the right one (starting at `right`): a phone and the level, in the bezel font's
-// smallest size, a row higher than centred to stay clear of the Center tab edge's raised middle.
-// Left out if it doesn't fit (long custom texts).
-static void draw_phone_battery(GContext *ctx, int left, int right) {
-  static const char *const PHONE[] = { "#####", "#...#", "#...#", "#...#", "#...#", "#...#", "#####", "#.#.#", "#####" };
-  enum { ICON_W = 5, GAP = 2, MARGIN = 6 };
-  char text[4];
-  snprintf(text, sizeof(text), "%d", s_phone_battery);
-  if (!bezel_font_has(BG_TINY, text)) return;
-  const int tw = bezel_text_width(BG_TINY, text), w = ICON_W + GAP + tw, x = (LCD_W - w) / 2;
-  if (x - MARGIN < left || x + w + MARGIN > right) return;
-  const int cap_y = (BEZEL_H - BEZEL_CAP[BG_TINY]) / 2 - 1;
-  draw_icon(ctx, x, cap_y, PHONE, ARRAY_LENGTH(PHONE), s_col[COL_TOP_LEFT]);
-  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  bezel_draw_text(BG_TINY, text, x + ICON_W + GAP, cap_y, s_col[COL_TOP_LEFT]);
-  graphics_release_frame_buffer(ctx, s_fb);
-  s_fb = NULL;
-}
-
 // Top bezel: a battery icon and the level, and footprints and the step
 // count; or the custom texts when those are switched off. The right text takes the width it
 // needs (up to TOP_RIGHT_MAX) and the left text gets the rest.
@@ -1801,84 +1780,17 @@ static void draw_top_bezel(GContext *ctx) {
   }
   if (s_settings.show_battery) draw_battery_icon(ctx, 10, TOP_CAP_Y + 1, s_col[COL_TOP_LEFT]);
   draw_bezel_text(ctx, BAR_TOP, gl, left, left_x, right_start - left_x - 4, GTextAlignmentLeft, s_col[COL_TOP_LEFT]);
-  if (s_settings.show_phone_battery && s_connected && s_phone_battery >= 0) {
-    draw_phone_battery(ctx, left_x + bezel_width(gl, left, right_start - left_x - 4), right_start);
-  }
-}
-
-// The next sunrise or sunset after `now`, from the last ones the phone sent; any that have passed
-// count as the same time a day (or more) later, as they move only minutes a day. False while
-// none came yet.
-static bool next_sun_event(time_t now, time_t *when, bool *rise) {
-  time_t best = 0;
-  for (int i = 0; i < 4; i++) {
-    time_t t = s_weather.sun[i];
-    if (t <= 0) continue;
-    if (t <= now) t += ((now - t) / 86400 + 1) * 86400;
-    if (!best || t < best) {
-      best = t;
-      *rise = i % 2 == 0;
-    }
-  }
-  *when = best;
-  return best != 0;
-}
-
-// The capitals' top row for the bottom bezel's middle item (cap px tall), centred in the case
-// below the window edge: with the Center tab edge, the raised middle section takes 3 px off it.
-static int middle_cap_y(int cap) {
-  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
-  return top + (PBL_DISPLAY_HEIGHT - top - cap) / 2;
-}
-
-// The bottom bezel's middle text, at middle_cap_y (no system-font fallback: digits, ':' and '-').
-static void draw_middle_text(GContext *ctx, const char *text, int x, GColor color) {
-  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  bezel_draw_text(BG_SMALL, text, x, middle_cap_y(BEZEL_CAP[BG_SMALL]), color);
-  graphics_release_frame_buffer(ctx, s_fb);
-  s_fb = NULL;
-}
-
-// The next sunrise or sunset on the bottom bezel, centred between the heart rate (ending at
-// `left`) and the label (starting at `right`): a half sun with an arrow up or down, and the time
-// in the heart rate's colour, in the bezel font's smaller size. Left out if it doesn't fit.
-static void draw_sun_event(GContext *ctx, int left, int right) {
-  static const char *const SUNRISE[] = {
-    ".....#.....", "....###....", "...#####...", ".....#.....", "...........", "...#####...",
-    ".#########.", "...........", "###########",
-  };
-  static const char *const SUNSET[] = {
-    ".....#.....", "...#####...", "....###....", ".....#.....", "...........", "...#####...",
-    ".#########.", "...........", "###########",
-  };
-  enum { ICON_W = 11, GAP = 3, MARGIN = 6 };
-  time_t when;
-  bool rise;
-  if (!next_sun_event(time(NULL), &when, &rise)) return;
-  const struct tm *t = localtime(&when);
-  char text[8];
-  int hour = t->tm_hour;
-  if (!is_24h()) hour = hour % 12 ? hour % 12 : 12;
-  if (is_24h() && !s_settings.hour_no_zero) snprintf(text, sizeof(text), "%02d:%02d", hour, t->tm_min);
-  else snprintf(text, sizeof(text), "%d:%02d", hour, t->tm_min);
-  const int tw = bezel_width(BG_SMALL, text, 60), w = ICON_W + GAP + tw;
-  if (right - left - 2 * MARGIN < w) return;
-  const int x = (left + right - w) / 2;
-  const int cap_y = middle_cap_y(BEZEL_CAP[BG_SMALL]);  // as the text's
-  draw_icon(ctx, x, cap_y + (BEZEL_CAP[BG_SMALL] - (int)ARRAY_LENGTH(SUNRISE)) / 2, rise ? SUNRISE : SUNSET,
-            ARRAY_LENGTH(SUNRISE), s_col[COL_HEART]);
-  draw_middle_text(ctx, text, x + ICON_W + GAP, s_col[COL_HEART]);
 }
 
 // Bottom bezel: a heart and the latest heart rate, the next sunrise or sunset, and the custom label.
 // The chance of rain in the next hour on the bottom bezel, in the label's place, while it is above
 // 0% (and the weather recent): a pill in the label's colour with a raindrop and the percentage,
-// in the bezel font's smaller size. Returns its left edge, or 0 if not drawn.
+// in the bezel font's smaller size. Returns whether it was drawn.
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
-static int draw_rain_pill(GContext *ctx) {
+static bool draw_rain_pill(GContext *ctx) {
   static const char *const DROP[] = { "...#...", "..###..", ".#####.", ".#####.", "#######", "#######", "#######",
                                       ".#####.", "..###.." };
-  if (!s_settings.show_rain || s_weather.rain <= 1 || !weather_valid()) return 0;
+  if (!s_settings.show_rain || s_weather.rain <= 1 || !weather_valid()) return false;
   char text[6];
   snprintf(text, sizeof(text), "%d%%", s_weather.rain - 1);
   enum { DROP_W = 7, PAD = 5, GAP = 3, H = 17, R = 5 };
@@ -1888,7 +1800,7 @@ static int draw_rain_pill(GContext *ctx) {
   // the case's colour, or white on a dark case.
   const GColor pill = s_col[COL_LABEL], bg = s_col[COL_CASE];
   const GColor ink = pill_is_dark(pill) ? (pill_is_dark(bg) ? GColorWhite : bg) : GColorBlack;
-  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return 0;
+  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return false;
   for (int yy = y; yy < y + H; yy++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
     for (int xx = x; xx < x + w; xx++) {
@@ -1899,7 +1811,7 @@ static int draw_rain_pill(GContext *ctx) {
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
   draw_icon(ctx, x + PAD, y + (H - (int)ARRAY_LENGTH(DROP)) / 2, DROP, ARRAY_LENGTH(DROP), ink);
-  return x;
+  return true;
 }
 
 static void draw_bottom_bezel(GContext *ctx) {
@@ -1915,15 +1827,12 @@ static void draw_bottom_bezel(GContext *ctx) {
   const BezelGroup g = bezel_fits(BG_NORMAL, s_settings.bezel_label, 120) ? BG_NORMAL : BG_SMALL;
   draw_bezel_text(ctx, BAR_BOTTOM, g, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
   // The label, or while rain is possible in the next hour the chance of rain in its place.
-  int label_left = draw_rain_pill(ctx);
-  if (!label_left) {
+  if (!draw_rain_pill(ctx)) {
     draw_bezel_text(ctx, BAR_BOTTOM, g, s_settings.bezel_label, 70, 120, GTextAlignmentRight, s_col[COL_LABEL]);
-    label_left = 190 - bezel_width(g, s_settings.bezel_label, 120);
   }
-  if (s_settings.show_sun) draw_sun_event(ctx, 30 + bezel_width(g, hr_text, 40), label_left);
 }
 
-#define INDICATORS 3  // BT, CHG and (in 12-hour time) PM
+#define INDICATORS 2  // BT and (in 12-hour time) PM
 
 // One indicator: its label (NULL: not shown in this layout), whether it is on, and its colour when on.
 typedef struct {
@@ -2040,13 +1949,13 @@ static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r) {
 // Pills: each indicator in its own rounded outline; an active one is filled with its colour and
 // its label cut out of it, an inactive one is a faint dotted outline with a faint label.
 // The pills, one above the other in the middle of the box.
-#define PILL_W 32
-#define PILL_H 13
-#define PILL_R 3
-#define PILL_GAP_Y 2
+#define PILL_W 28
+#define PILL_H 18
+#define PILL_R 4
+#define PILL_GAP_Y 4
 static void draw_indicator_pills(GContext *ctx, const Indicator *ind) {
   const int pw = PILL_W, ph = PILL_H, pr = PILL_R;
-  int n = 0;  // BT, CHG and (in 12-hour time) PM, from the top
+  int n = 0;  // BT and (in 12-hour time) PM, from the top
   for (int i = 0; i < INDICATORS; i++) n += ind[i].label != NULL;
   const int x = IND_X0 + (IND_W - pw) / 2, y0 = IND_Y0 + (IND_H - n * ph - (n - 1) * PILL_GAP_Y) / 2;
   for (int i = 0; i < INDICATORS; i++) {
@@ -2091,7 +2000,7 @@ static void draw_indicator_active(GContext *ctx, const Indicator *ind) {
   int n = 0;
   for (int i = 0; i < INDICATORS; i++) {
     if (!ind[i].label || !ind[i].on) continue;
-    const int y = IND_Y0 + (IND_H - (15 * count - 3)) / 2 + 15 * n;
+    const int y = IND_Y0 + (IND_H - (20 * count - 8)) / 2 + 20 * n;
     draw_indicator_label(ctx, &ind[i], GRect(x0, y, w, 12), ALIGN_RIGHT);
     n++;
   }
@@ -2111,39 +2020,29 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
-// Icons: Bluetooth and a bolt side by side, PM (12-hour time) under them.
+// Icons: Bluetooth, with PM (12-hour time) under it.
 static void draw_indicator_icons(GContext *ctx, const Indicator *ind) {
   static const char *const BT[] = { "..#..", "..##.", "#.#.#", ".###.", "..#..", ".###.", "#.#.#", "..##.", "..#.." };
-  static const char *const BOLT[] = { "...##", "..##.", ".##..", "#####", "..##.", ".##..", "##..." };
-  const bool pm = ind[2].label != NULL;
-  const int top = IND_Y0 + (pm ? 4 : (IND_H - 18) / 2);  // the icons' 18 px row
-  const int x0 = IND_X0 + (IND_W - 26) / 2;  // two 10 px icons, 6 px apart
-  struct { const char *const *rows; int n; int x; int ind; } icon[] = {
-    { BT, ARRAY_LENGTH(BT), x0, 0 }, { BOLT, ARRAY_LENGTH(BOLT), x0 + 16, 1 },
-  };
-  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  for (unsigned k = 0; k < ARRAY_LENGTH(icon); k++) {
-    const Indicator *it = &ind[icon[k].ind];
-    if (!it->on && !s_settings.ghosts) continue;
-    draw_icon_2x(icon[k].x, top + (18 - 2 * icon[k].n) / 2, icon[k].rows, icon[k].n,
-                 it->on ? it->ink : s_ghost, it->on ? DENSITY_FULL : s_label_off_density);
+  const bool pm = ind[1].label != NULL;
+  const int top = IND_Y0 + (pm ? (IND_H - 18 - 6 - LABEL_H) / 2 : (IND_H - 18) / 2);  // the icon's 18 rows
+  if (ind[0].on || s_settings.ghosts) {
+    if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
+    draw_icon_2x(IND_X0 + (IND_W - 10) / 2, top, BT, ARRAY_LENGTH(BT), ind[0].on ? ind[0].ink : s_ghost,
+                 ind[0].on ? DENSITY_FULL : s_label_off_density);
+    graphics_release_frame_buffer(ctx, s_fb);
+    s_fb = NULL;
   }
-  graphics_release_frame_buffer(ctx, s_fb);
-  s_fb = NULL;
-  if (pm && (ind[2].on || s_settings.ghosts)) {
-    draw_indicator_label(ctx, &ind[2], GRect(IND_X0 + (IND_W - 24) / 2, IND_Y0 + 30, 24, LABEL_H), ALIGN_CENTER);
+  if (pm && (ind[1].on || s_settings.ghosts)) {
+    draw_indicator_label(ctx, &ind[1], GRect(IND_X0 + (IND_W - 24) / 2, top + 18 + 6, 24, LABEL_H), ALIGN_CENTER);
   }
 }
 
 // The indicators, in the chosen style: lit (ink) when active, faint otherwise.
 static void draw_indicators(GContext *ctx) {
-  // On the charger but no longer charging: the battery is full.
-  const bool full = s_battery.is_plugged && !s_battery.is_charging;
-  // In the order BT, CHG, PM (12-hour time only). (Quiet Time is shown by the colon: a line;
+  // In the order BT, PM (12-hour time only). (Quiet Time is shown by the colon: a line;
   // the chance of rain is on the bottom bezel.)
   const Indicator ind[INDICATORS] = {
     { "BT",   s_connected, s_col[COL_BT] },
-    { full ? "FULL" : "CHG", s_battery.is_charging || full, s_col[COL_CHG] },
     { is_24h() ? NULL : "PM", s_now.tm_hour >= 12, s_col[COL_PM] },
   };
   switch (s_settings.indicator_style) {
@@ -2471,25 +2370,12 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     s_settings.lcd_dots = strcmp(t->value->cstring, "dots") == 0;
     settings_changed = true;
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_PhoneBattery))) {  // (not a setting: not saved)
-    const int v = tuple_int(t);
-    s_phone_battery = v >= 0 && v <= 100 ? v : -1;
-    if (s_canvas) layer_mark_dirty(s_canvas);
-  }
   if ((t = dict_find(iter, MESSAGE_KEY_ShowRain))) {
     s_settings.show_rain = tuple_int(t) ? 1 : 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_NightMode))) {
     s_settings.night_mode = tuple_int(t) ? 1 : 0;
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_ShowPhoneBattery))) {
-    s_settings.show_phone_battery = tuple_int(t) ? 1 : 0;
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_ShowSun))) {
-    s_settings.show_sun = tuple_int(t) ? 1 : 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_Ghosts))) {
@@ -2572,8 +2458,6 @@ static void init(void) {
     .backlight = BACKLIGHT_SYSTEM,
     .vibe_disconnect = VIBE_DOUBLE,
     .vibe_connect = VIBE_SHORT,
-    .show_sun = 1,
-    .show_phone_battery = 1,
     .show_rain = 1,
   };
   if (persist_exists(SETTINGS_KEY)) {
@@ -2591,8 +2475,6 @@ static void init(void) {
   if (s_settings.range_marks >= MARKS_COUNT) s_settings.range_marks = MARKS_TALL;
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;
-  if (s_settings.show_sun > 1) s_settings.show_sun = 1;
-  if (s_settings.show_phone_battery > 1) s_settings.show_phone_battery = 1;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
   if (s_settings.night_digits > DIGITS_COUNT || (s_settings.night_digits && dotted_style(s_settings.night_digits - 1))) {

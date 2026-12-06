@@ -32,5 +32,5 @@ Changed: the chance of rain moved from the indicators to the bottom bezel: a pil
 Changed: in 12-hour time PM is an indicator of its own (under CHG), lit after noon; the P beside the clock is gone.
 Changed: the weather layout is the only layout: the weather and the temperature next to the weekday, the indicators in the bottom row's right box.
 New: the feels-like temperature (wind chill counted in) in the bottom row, after today's low and high, with a thermometer (or FL).
-Changed: the DST indicator is gone; BT, CHG and PM stand one above the other in a narrower box.
-Fixed: the next sunrise or sunset is centred under the Center tab edge's raised middle.
+Changed: the DST and CHG indicators are gone; BT and PM stand one above the other in a narrower box.
+Removed: the phone's battery level on the top bezel and the next sunrise or sunset on the bottom bezel.

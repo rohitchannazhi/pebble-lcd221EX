@@ -16,13 +16,13 @@ Version 1.4.0. Pebble Time 2 only (platform `emery`, 200x228 screen). Built and 
 
 | Area | Content |
 |---|---|
-| Top bezel | A battery icon (filled to the level, with a bolt while charging) and the level, and footprints and the step count (in thousands from 1,000: `5.2K`, `12K`), smaller than the custom texts; or your own text instead of either (settings). In the middle, small, a phone and your phone's battery level (settings; while the phone is connected, where the Pebble app can read it: Android) |
+| Top bezel | A battery icon (filled to the level, with a bolt while charging) and the level, and footprints and the step count (in thousands from 1,000: `5.2K`, `12K`), smaller than the custom texts; or your own text instead of either (settings). |
 | Weekday | Dot-matrix day name and the day of the month (`MON 05`) |
 | Weather | Right of the weekday: a picture of the weather (sun, moon, partly cloudy by day or night, cloud, rain, snow, storm, fog) and the current temperature (°C or °F) |
 | Time | Large 7-segment digits (PM is an indicator). During Quiet Time the colon is a line |
 | Low / high / feels like | Today's low and high temperature and the feels-like temperature (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in) side by side, each after a mark (tall arrows and a thermometer, triangles and a small thermometer, or LO / HI / FL) with dividers between them |
-| Indicators | In the bottom row's right box: **BT** phone connected, **CHG** charging (it becomes **FULL** once the battery is full and the watch is still on the charger), and in 12-hour time **PM** (lit after noon); as pills, only the active ones, or icons (settings). Inactive ones use the same faint gray as the unlit segments |
-| Bottom bezel | A heart and your latest heart rate, the next sunrise or sunset (a half sun with an arrow up or down, and the time, a little smaller; it can be turned off), and a text label |
+| Indicators | In the bottom row's right box: **BT** phone connected and, in 12-hour time, **PM** (lit after noon); as pills, only the active ones, or icons (settings). Inactive ones use the same faint gray as the unlit segments |
+| Bottom bezel | A heart and your latest heart rate, and a text label |
 
 Notes:
 
@@ -55,16 +55,14 @@ heart rate and weather are sample values.
 | | Left text | `30 DAY BATT` (up to 19 characters, capitals; only shown while the battery level is off) |
 | | Show step count | On. When off, the right text is shown instead |
 | | Right text | `WR 3ATM` (up to 19 characters, capitals; only shown while the step count is off) |
-| | Phone battery | On. The phone's battery level in the middle, in the bezel font's smallest size (9 px), a row higher than centred to stay clear of the Center tab edge. Left out when the phone is disconnected, when the long custom texts leave no room, or where the Pebble app can't read the level (iPhones) |
 | Bottom bezel | Label | `PEBBLE` (up to 12 characters, capitals; empty for none) |
-| | Next sunrise or sunset | On (left out when the label leaves no room) |
 | Appearance | Case color | **Black**, Silver, Custom color... (a colour picker; the top and bottom bar text turns white or black to stay readable on it). Applies with custom colors too |
 | | Inverted colors | Off, On (light digits on a dark LCD, like a negative-display watch; the case keeps its color) |
 | | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines and window edge and a light blue BT, in the Night digit style: **Same as day** (the day's digit style, except the dotted ones, too faint in these colours: 7-segment instead), or any of the other styles; the day's style comes back at sunrise. Custom colors and Inverted colors apply in the day |
 | | Digit style | Every number on the LCD (the top and bottom bars keep their own text). **7-segment** (the LCD look, with unlit segments, and the dot-matrix weekday); Classic Bold (the same with heavier segments, based on DSEG7 Classic Bold); Dotted segments (the segments made of 2x2 dots, with a dot-matrix weekday and day); Hollow segments (outlined segments, with the weekday row in Modern Bold); Modern Light and Modern Bold (square-cut segments, based on DSEG, with the weekday in 14-segment letters); Dot matrix (5x7 dot-matrix digits like the weekday's letters, and tiny dot letters for the indicators); Dot matrix, dotted clock (the same with the time in dotted segments); Angular (based on Iceberg; a font, without unlit segments, for every text and number on the LCD); Bebas Neue (a tall condensed font, used like Angular); Teko, Tactical (based on Quantico), Orbital (based on Orbitron, a wide font, so a little smaller) and Squared (based on Squada One): futuristic fonts, used like Angular |
 | | Divider lines | **Solid**, Segmented (dashes), Ruler ticks (a hairline with ticks), Corner brackets (no lines: brackets at the LCD's four corners and at the two boxes' corners beside the divider), HUD chamfer (the line splits into two 45° arms that meet the divider). The LCD window's top and bottom edges follow the same style (only Solid draws the plain LCD window edge band; Corner brackets leaves just the four corners). The bottom row is centred between the divider and the bottom of the LCD |
 | | Window edge | **Match the dividers** (the edge follows the divider style, as above), Center tab (the line steps out around the middle, with the LCD reaching into it), Notched (broken in three places, ends bent inward, with the case filling the cut corners). The LCD window edge colour (Use custom colors) colours every edge style |
-| | Indicators | **Pills** (one rounded pill each, one above the other: filled when on, a faint dotted outline when off), Active only (just the labels that are on, right-aligned, one above the other), Icons (Bluetooth and a bolt for charging, with PM under them in 12-hour time). In 12-hour time PM comes last, under CHG |
+| | Indicators | **Pills** (one rounded pill each, one above the other: filled when on, a faint dotted outline when off), Active only (just the labels that are on, right-aligned, one above the other), Icons (Bluetooth, with PM under it in 12-hour time). In 12-hour time PM comes under BT |
 | | Chance of rain | On. While rain is possible in the next hour (the higher of this hour's and the next one's chance, from Open-Meteo's hourly forecast, above 0%), a pill in the label's colour with a raindrop and the chance (e.g. `40%`) takes the bottom bezel label's place; the label is back at 0% or without recent weather |
 | | Screen background | **Plain**, 25% dots (the unlit segments' colour on a quarter of the background's pixels: light gray dots, or dark gray ones with Inverted colors) |
 | | Show unlit segments | On, Off |
@@ -72,7 +70,7 @@ heart rate and weather are sample values.
 | Custom colors | Use custom colors | Off. When on, every part of the face except the case (which keeps its **Case color**) takes the color chosen below, and **Inverted colors** is ignored. The pickers start out as the normal black-on-white theme |
 | | Bezels | Top bezel left text, top bezel right text, bottom bezel heart, heart rate, label |
 | | LCD panel | LCD window edge (the lines above and below the LCD, in any Window edge style), LCD background, unlit segments and labels |
-| | Weekday and indicators | Weekday and day, BT, CHG / FULL, PM |
+| | Weekday and indicators | Weekday and day, BT, PM |
 | | Time | Hour digits, colon, minute digits |
 | | Bottom row | Low / high temperature, divider lines, temperature (including the degree mark) |
 | Alerts | Vibrate on phone disconnect | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
@@ -156,7 +154,7 @@ vibrations, the backlight colours, live heart rate, and every control on the set
 | `src/c/main.c` | The watch app: drawing, settings, services |
 | `src/c/segments.h` | The seven 7-segment outlines (generated, see below) |
 | `src/c/segments_dseg.h` | The Modern and Classic Bold styles' 7- and 14-segment outlines and letters (generated by `tools/gen_dseg.py`) |
-| `src/pkjs/index.js` | Phone side: weather fetch (Open-Meteo), the phone's battery level, and the settings page |
+| `src/pkjs/index.js` | Phone side: weather fetch (Open-Meteo) and the settings page |
 | `src/pkjs/config.js` | The settings page layout, defaults and choices (Clay) |
 | `src/pkjs/custom-clay.js` | Runs on the settings page: hides options that don't apply, Reset button |
 | `tools/gen_segments.py` | Regenerates `segments.h` from the 7-Segment font |
