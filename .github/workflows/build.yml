@@ -1,0 +1,48 @@
+# Builds the watch face on every push to main and publishes it as the "build" release, so the
+# newest .pbw is always at
+#   https://github.com/rohitchannazhi/pebble-lcd221EX/releases/latest/download/LCD221.pbw
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install the Pebble tool and SDK
+        run: |
+          uv tool install pebble-tool --python 3.13
+          yes | pebble sdk install latest
+
+      - name: Build
+        run: pebble build
+
+      - name: Release copy (no debugging map or build paths)
+        run: |
+          python3 tools/strip_pbw.py build/*.pbw build/LCD221.pbw
+          ls -l build/LCD221.pbw
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          gh release delete build --cleanup-tag --yes || true
+          gh release create build build/LCD221.pbw \
+            --title "LCD 221 v$version (${GITHUB_SHA::7})" \
+            --notes "Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). Open LCD221.pbw with the Pebble app on your phone to install." \
+            --target "$GITHUB_SHA" --latest

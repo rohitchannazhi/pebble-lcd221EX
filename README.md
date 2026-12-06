@@ -129,6 +129,12 @@ Or copy `build/*.pbw` to the phone and open it with the Pebble app. Allow the lo
 
 ## Releasing
 
+Every push to `main` is built on GitHub (`.github/workflows/build.yml`) and published as the
+`build` release: the newest copy is always at
+<https://github.com/rohitchannazhi/pebble-lcd221EX/releases/latest/download/LCD221.pbw>.
+
+To make a release copy by hand:
+
 `pebble build` leaves `build/<folder name>.pbw`. The SDK adds a debugging source map to it, and that
 map (and some SDK helper comments in it) contains the path of the SDK on the build computer, which
 includes your user name. For a copy you are going to share or publish, run:
