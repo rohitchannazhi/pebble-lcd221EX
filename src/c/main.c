@@ -1287,11 +1287,11 @@ static const char DEGREE_BITS[] =
 // zero, the minus goes before the number (above the mark with triangles).
 #define RANGE_DIGIT_W 13
 #define RANGE_DIGIT_H 30
-#define RANGE_LOW_X 4     // left edge of the low's mark (each is 45 px wide, clear of corner brackets)
+#define RANGE_LOW_X 6     // left edge of the low's mark (each is 45 px wide, clear of corner brackets)
 #define RANGE_HIGH_X 57   // the high's
-#define RANGE_FEELS_X 110 // and the feels-like temperature's
-#define RANGE_DIV_X 53    // the dividers between them
-#define RANGE_DIV2_X 106
+#define RANGE_FEELS_X 108 // and the feels-like temperature's
+#define RANGE_DIV_X 54    // the dividers between them
+#define RANGE_DIV2_X 105
 enum { RANGE_LOW, RANGE_HIGH, RANGE_FEELS };
 // A filled vertical arrow, its tip up or down, centred on cx: `total` rows, of which `head` are the
 // head (widening to `head_w`) and the rest a `shaft` px wide shaft.
@@ -1371,19 +1371,26 @@ static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
       else draw_arrow(x + 5, cy - 13, high, 26, 8, 13, 3, ink);
   }
   if (font_active()) {
-    // Right-aligned after the mark, with a below-zero minus as a short bar just before the digits
-    // (the fonts' own minus is wide). A long number (below -9, or 100 and up) may use up to 5 px
-    // more on the right rather than run into the mark.
+    // Right-aligned after the mark, with a below-zero minus as a flat 5x2 bar 1 px before the
+    // digits (the fonts' own minus is wide). A long number may use up to 3 px more on the right
+    // rather than run into the mark; if it still doesn't fit (LO / HI / FL is wide), the minus
+    // goes above the letters instead.
     char text[6];
     if (valid) snprintf(text, sizeof(text), "%d", v);
     else snprintf(text, sizeof(text), "--");
-    const bool bar = neg && minus_before;
-    const int mark_end = s_settings.range_marks == MARKS_LOHI ? x + font_text_width(FG_LABEL, "LO") + 2 : x + 12;
+    const bool lohi = s_settings.range_marks == MARKS_LOHI;
+    const int label_w = font_text_width(FG_LABEL, LETTERS[kind]);
+    const int mark_end = lohi ? x + label_w + 2 : x + 14, tw = font_text_width(FG_RANGE, text);  // 2 px clear
     int right = x + 45;
-    const int start = right - font_text_width(FG_RANGE, text) - (bar ? 7 : 0);
-    if (start < mark_end) right += mark_end - start < 5 ? mark_end - start : 5;
+    bool bar = neg && minus_before;
+    if (bar && right - tw - 6 < mark_end + 3 && lohi) {  // above the letters
+      fill(x + (label_w - 5) / 2, cy - font_height(FG_LABEL) / 2 - 5, 5, 2, ink, false);
+      bar = false;
+    }
+    const int start = right - tw - (bar ? 6 : 0);
+    if (start < mark_end) right += mark_end - start < 3 ? mark_end - start : 3;
     font_draw_text(FG_RANGE, text, right - 40, 40, y + h, ALIGN_RIGHT, ink, DENSITY_FULL);
-    if (bar) fill(right - font_text_width(FG_RANGE, text) - 6, cy - 1, 5, 3, ink, false);
+    if (bar) fill(right - tw - 6, cy - 1, 5, 2, ink, false);
     return;
   }
   // The "1" of 100+: the right verticals of a digit placed so they land between the mark and
@@ -1400,8 +1407,8 @@ static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
   draw_digit(d1, y, w, h, minus_digit ? DIGIT_MINUS : (v >= 10) ? v / 10 % 10 : DIGIT_BLANK, ink);
   draw_digit(d2, y, w, h, v % 10, ink);
   if (neg && minus_before && v >= 10) {  // (clear of LO / HI, which is wider than an arrow)
-    if (s_settings.range_marks == MARKS_LOHI) fill(x + 15, cy - 1, 2, 3, ink, false);
-    else fill(x + 13, cy - 1, 3, 3, ink, false);
+    if (s_settings.range_marks == MARKS_LOHI) fill(x + 15, cy - 1, 2, 2, ink, false);
+    else fill(x + 13, cy - 1, 3, 2, ink, false);
   }
 }
 
