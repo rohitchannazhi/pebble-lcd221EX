@@ -1957,7 +1957,7 @@ static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r) {
 // its label cut out of it, an inactive one is a faint dotted outline with a faint label.
 // The pills, one above the other in the middle of the box.
 #define PILL_W 28
-#define PILL_H 18
+#define PILL_H 17
 #define PILL_R 4
 #define PILL_GAP_Y 4
 static void draw_indicator_pills(GContext *ctx, const Indicator *ind) {
