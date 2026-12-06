@@ -1246,29 +1246,51 @@ static int font_weekday_base(void) {
   return (BOX_TOP + BOX_BOTTOM + font_height(FG_WEEKDAY)) / 2;
 }
 
-// The day of the month after the weekday, in 7-segment digits as tall as the weekday letters,
-// so the row reads e.g. "MON 05".
-static void draw_month_day(void) {
-  const int d = s_now.tm_mday, w = 11, h = BOX_BOTTOM - BOX_TOP;
-  if (font_active()) {  // in the weekday's font and size, after it (see draw_lcd)
+static int top_temp_start(void);
+
+// The day of the month after the weekday, e.g. "MON 05": wide (bigger digits, further from the
+// weekday) when that leaves room for the weather picture before the temperature, else narrower.
+// Returns its right edge.
+static int month_day(bool draw) {
+  const int d = s_now.tm_mday, h = BOX_BOTTOM - BOX_TOP;
+  const GColor ink = s_col[COL_WEEKDAY];
+  const int room = top_temp_start() - 5 - 26 - 5;  // the latest the date may end (the picture 5 px clear)
+  if (font_active()) {  // the date font (a size bigger), or the weekday's
     char text[3] = { '0' + d / 10, '0' + d % 10, 0 };
-    font_draw_text(FG_WEEKDAY, text, font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]) + WEEKDAY_X + 4,
-                   0, font_weekday_base(), ALIGN_LEFT, s_col[COL_WEEKDAY], DENSITY_FULL);
-    return;
+    const int x0 = WEEKDAY_X + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]);
+    const bool wide = x0 + 8 + font_text_width(FG_DATE, text) <= room;
+    const FontGroup g = wide ? FG_DATE : FG_WEEKDAY;
+    const int x = x0 + (wide ? 8 : 6);
+    if (draw) font_draw_text(g, text, x, 0, font_weekday_base(), ALIGN_LEFT, ink, DENSITY_FULL);
+    return x + font_text_width(g, text);
   }
   if (modern_row()) {  // after the 14-segment weekday, in the same size
-    draw_digit(66, WEEKDAY_Y, 17, h, d / 10, s_col[COL_WEEKDAY]);
-    draw_digit(85, WEEKDAY_Y, 17, h, d % 10, s_col[COL_WEEKDAY]);
-    return;
+    const int x = 106 <= room ? 70 : 66;
+    if (draw) {
+      draw_digit(x, WEEKDAY_Y, 17, h, d / 10, ink);
+      draw_digit(x + 19, WEEKDAY_Y, 17, h, d % 10, ink);
+    }
+    return x + 36;
   }
-  if (matrix_row()) {  // the weekday letters' 5x5 dots, a little narrower
-    draw_matrix(74, WEEKDAY_Y, MATRIX_DIGITS_5X5[d / 10], 5, 5, 3, 6, 2, 5, s_col[COL_WEEKDAY]);
-    draw_matrix(91, WEEKDAY_Y, MATRIX_DIGITS_5X5[d % 10], 5, 5, 3, 6, 2, 5, s_col[COL_WEEKDAY]);
-    return;
+  if (matrix_row()) {  // 5x5 dots, as wide as the weekday letters' (or a little narrower)
+    const bool wide = 119 <= room;
+    const int x = wide ? 78 : 77, px = wide ? 4 : 3, pitch = wide ? 21 : 17;
+    if (draw) {
+      draw_matrix(x, WEEKDAY_Y, MATRIX_DIGITS_5X5[d / 10], 5, 5, px, 6, px - 1, 5, ink);
+      draw_matrix(x + pitch, WEEKDAY_Y, MATRIX_DIGITS_5X5[d % 10], 5, 5, px, 6, px - 1, 5, ink);
+    }
+    return x + pitch + 5 * px - 1;
   }
-  draw_digit(75, WEEKDAY_Y, w, h, d / 10, s_col[COL_WEEKDAY]);  // with a leading zero (05)
-  draw_digit(89, WEEKDAY_Y, w, h, d % 10, s_col[COL_WEEKDAY]);
+  // 7-segment digits as tall as the weekday letters, with a leading zero (05)
+  const bool wide = 111 <= room;
+  const int w = wide ? 15 : 13, x = wide ? 79 : 78;
+  if (draw) {
+    draw_digit(x, WEEKDAY_Y, w, h, d / 10, ink);
+    draw_digit(x + w + 2, WEEKDAY_Y, w, h, d % 10, ink);
+  }
+  return x + 2 * w + 2;
 }
+static void draw_month_day(void) { month_day(true); }
 
 // Degree mark: a round 7x7 ring, 2px thick.
 static const char DEGREE_BITS[] =
@@ -1667,8 +1689,23 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 // The weather layout's top row, right of the weekday: a picture of the weather and the current
 // temperature in the digit style (two digits WX_H px tall, a minus slot, the degree mark; no
 // picture while there is no recent weather). It reaches below the weekday, down to WX_H.
-#define WX_ICON_X 110  // the picture's left edge (or further right, clear of a font's weekday)
 #define WX_H 34        // from BOX_TOP
+// The temperature's left edge in the top row: its digits ending before the degree mark (in a
+// font, or lit segments or dots 16 px wide), with a minus only below zero.
+static int top_temp_start(void) {
+  const bool valid = weather_valid();
+  const int temp = display_temp(s_weather.temp);
+  char text[6];
+  if (font_active()) {
+    if (valid) snprintf(text, sizeof(text), "%d", temp);
+    else snprintf(text, sizeof(text), "--");
+    return 182 - font_text_width(FG_RANGE, text);
+  }
+  if (valid) snprintf(text, sizeof(text), "%d", abs(temp));
+  else snprintf(text, sizeof(text), "--");
+  return 182 - number_width(text, 16) - (valid && temp < 0 ? 9 : 0);
+}
+
 static void draw_weather_box(void) {
   // 13x13 pictures, drawn at twice the size.
   static const char *const SUN[] = { "......#......", ".#....#....#.", "..#.......#..", ".....###.....",
@@ -1708,41 +1745,28 @@ static void draw_weather_box(void) {
   const bool valid = weather_valid();
   const int temp = display_temp(s_weather.temp), v = abs(temp);
   const bool neg = valid && temp < 0;
-  int icon_x = WX_ICON_X;
+  // The picture in the middle of the room between the day of the month and the temperature (at
+  // least 3 px from each).
+  const int date_end = month_day(false), start = top_temp_start();
+  int icon_x = (date_end + start - 26) / 2;
+  if (icon_x > start - 3 - 26) icon_x = start - 3 - 26;
+  if (icon_x < date_end + 3) icon_x = date_end + 3;
   char text[6];
-  int tw = 0;
-  if (font_active()) {  // clear of the weekday and day of the month ("MON 05")
-    const int end = WEEKDAY_X + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]) + 4 + font_text_width(FG_WEEKDAY, "00");
-    if (end + 3 > icon_x) icon_x = end + 3;
-    if (valid) snprintf(text, sizeof(text), "%d", temp);
-    else snprintf(text, sizeof(text), "--");
-    tw = font_text_width(FG_RANGE, text);
-    // A wide temperature ("-12") moves the picture left, as far as the day of the month.
-    const int room = 182 - tw - 4 - 26;
-    if (room < icon_x) icon_x = room > end + 3 ? room : end + 3;
-  }
-  // In segments or dots: lit digits 16 px wide (a narrow 1) ending before the degree mark, and a
-  // minus before them only below zero.
-  char digits[6];
-  if (valid) snprintf(digits, sizeof(digits), "%d", v);
-  else snprintf(digits, sizeof(digits), "--");
-  const int dx = 182 - number_width(digits, 16), sx = dx - 9;  // the digits' and the minus' left
-  if (!font_active()) {  // the picture close to the number
-    const int start = neg ? sx : dx;
-    if (start - 4 - 26 > icon_x) icon_x = start - 4 - 26;
-  }
+  if (valid) snprintf(text, sizeof(text), "%d", font_active() ? temp : v);
+  else snprintf(text, sizeof(text), "--");
   const int c = s_weather.condition;
   if (valid && c > WX_NONE && c < WX_COUNT) {
     draw_icon_2x(icon_x, y + (h - 2 * ICONS[c].n) / 2, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
   }
   if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
-    font_draw_text(FG_RANGE, text, 182 - tw, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
+    font_draw_text(FG_RANGE, text, start, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
     draw_dots(184, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
   }
-  if (neg && s_matrix) draw_matrix_sign(sx, y, h, false, 3, ink);
-  else if (neg) draw_segments(sx, y, 7, h, SEG_G, SEG_G, ink);
-  draw_number(dx, y, 16, h, digits, ink);
+  // In segments or dots: a minus only below zero, then lit digits 16 px wide (a narrow 1).
+  if (neg && s_matrix) draw_matrix_sign(start, y, h, false, 3, ink);
+  else if (neg) draw_segments(start, y, 7, h, SEG_G, SEG_G, ink);
+  draw_number(start + (neg ? 9 : 0), y, 16, h, text, ink);
   draw_dots(184, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
 }
 
