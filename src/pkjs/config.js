@@ -55,7 +55,7 @@ module.exports = [
         "type": "select", "messageKey": "RangeMarks", "label": "Min / max marks", "defaultValue": "tall",
         "description": "The bottom row shows today's low and high temperature and the feels-like temperature (a thermometer, or FL), for where your phone is.",
         "options": [
-          { "label": "Tall arrows", "value": "tall" },
+          { "label": "Chevrons", "value": "tall" },
           { "label": "Triangles", "value": "triangles" },
           { "label": "LO / HI / FL", "value": "lohi" }
         ]

@@ -20,7 +20,7 @@ Version 1.4.0. Pebble Time 2 only (platform `emery`, 200x228 screen). Built and 
 | Weekday | Dot-matrix day name and the day of the month (`MON 05`) |
 | Weather | Right of the weekday: a picture of the weather (sun, moon, partly cloudy by day or night, cloud, rain, snow, storm, fog) and the current temperature (°C or °F) |
 | Time | Large 7-segment digits (PM is an indicator). During Quiet Time the colon is a line |
-| Low / high / feels like | Today's low and high temperature and the feels-like temperature (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in) side by side, each after a mark (tall arrows and a thermometer, triangles and a small thermometer, or LO / HI / FL) with dividers between them |
+| Low / high / feels like | Today's low and high temperature and the feels-like temperature (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in) side by side, each after a mark (fading chevrons and a thermometer, triangles and a small thermometer, or LO / HI / FL) with dividers between them |
 | Indicators | In the bottom row's right box: **BT** phone connected and, in 12-hour time, **PM** (lit after noon); as pills, only the active ones, or icons (settings). Inactive ones use the same faint gray as the unlit segments |
 | Bottom bezel | A heart and your latest heart rate, and a text label |
 
@@ -49,7 +49,7 @@ heart rate and weather are sample values.
 | Time & date | Time format | **Follow watch** (its 12/24-hour setting), 24-hour, 12-hour |
 | | Leading zero in the hour | On (07:05), Off (`7:05`, like the original). 24-hour format only; not shown while 12-hour is selected |
 | | Leading zero in 12-hour time | Off. On shows 07:05 instead of 7:05. Not shown while 24-hour is selected |
-| | Min / max marks | **Tall arrows** (↓ beside the low, ↑ beside the high, a thermometer beside the feels-like), Triangles (and a small thermometer), LO / HI / FL. Below zero the minus goes before the number (above the mark with Triangles) |
+| | Min / max marks | **Chevrons** (three stacked chevrons fading away from the point: down beside the low, up beside the high; a thermometer beside the feels-like), Triangles (and a small thermometer), LO / HI / FL. Below zero the minus goes before the number (above the mark with Triangles) |
 | Temperature | Temperature unit | **Follow watch** (Fahrenheit when the watch uses imperial units, otherwise Celsius), Celsius, Fahrenheit |
 | Top bezel | Show battery level | On. When off, the left text is shown instead |
 | | Left text | `30 DAY BATT` (up to 19 characters, capitals; only shown while the battery level is off) |

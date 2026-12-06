@@ -34,3 +34,4 @@ Changed: the weather layout is the only layout: the weather and the temperature 
 New: the feels-like temperature (wind chill counted in) in the bottom row, after today's low and high, with a thermometer (or FL).
 Changed: the DST and CHG indicators are gone; BT and PM stand one above the other in a narrower box.
 Removed: the phone's battery level on the top bezel and the next sunrise or sunset on the bottom bezel.
+Changed: the low and high's default marks are three fading chevrons instead of long arrows.

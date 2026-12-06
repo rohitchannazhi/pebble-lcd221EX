@@ -62,7 +62,7 @@ enum { LINES_SOLID = 0, LINES_SEGMENTED = 1, LINES_RULER = 2, LINES_BRACKETS = 3
 // The LCD window's top and bottom edges: like the dividers, or a style of their own.
 enum { EDGE_MATCH = 0, EDGE_TAB = 1, EDGE_NOTCHED = 2, EDGE_COUNT };
 
-// What marks today's low and high: tall arrows, triangles, or LO / HI.
+// What marks today's low and high: fading chevrons (MARKS_TALL), triangles, or LO / HI.
 enum { MARKS_TALL = 0, MARKS_TRIANGLES = 1, MARKS_LOHI = 2, MARKS_COUNT };
 
 // Indicator styles: a pill per indicator, only the active ones, or icons.
@@ -1281,7 +1281,7 @@ static const char DEGREE_BITS[] =
   "..###..";
 
 // Today's low and high and the feels-like temperature side by side in the bottom row, with short
-// dividers between them. Each is a mark (a tall arrow or a thermometer, a triangle or a small
+// dividers between them. Each is a mark (fading chevrons or a thermometer, a triangle or a small
 // thermometer, or LO / HI / FL: range_marks), a narrow slot for the "1" of 100+ and two digits; no
 // degree mark (the top row's temperature has one, and the space goes to bigger digits). Below
 // zero, the minus goes before the number (above the mark with triangles).
@@ -1301,6 +1301,30 @@ static void draw_arrow(int cx, int top, bool up, int total, int head, int head_w
     const int half = i < head ? (head_w - 1) * i / (2 * (head - 1)) : -1;
     if (half >= 0) fill(cx - half, y, 2 * half + 1, 1, ink, false);
     else fill(cx - (shaft - 1) / 2, y, shaft, 1, ink, false);
+  }
+}
+
+// A chevron centred on cx, `h` rows tall and `w` px wide, its strokes `thick` px across, pointing
+// up or down.
+static void draw_chevron(int cx, int top, bool up, int h, int w, int thick, GColor ink) {
+  for (int i = 0; i < h; i++) {
+    const int y = up ? top + i : top + h - 1 - i;  // i = 0 at the point
+    const int half = i * (w - 1) / (2 * (h - 1));
+    const int l = cx - half, r = cx + half;
+    if (r - l + 1 <= 2 * thick) fill(l, y, r - l + 1, 1, ink, false);
+    else {
+      fill(l, y, thick, 1, ink, false);
+      fill(r - thick + 1, y, thick, 1, ink, false);
+    }
+  }
+}
+
+// The tall marks (26 px): three chevrons pointing down (the low) or up (the high), the one at the
+// point solid and the two behind it fading into the LCD.
+static void draw_tall_mark(int cx, int top, bool up, GColor ink) {
+  for (int k = 0; k < 3; k++) {  // k = 0 at the point
+    const int y = up ? top + 9 * k : top + 26 - 8 - 9 * k;
+    draw_chevron(cx, y, up, 8, 13, 3, k == 0 ? ink : mix_color(ink, s_lcd, 3 - k));
   }
 }
 
@@ -1366,9 +1390,9 @@ static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
         draw_small_letters(x, cy - 5, LETTERS[kind], ink);
       }
       break;
-    default:  // a tall arrow: 26 px, an 8 px head 13 px wide and a 3 px shaft (or a thermometer)
+    default:  // fading chevrons, 26 px (or a thermometer)
       if (feels) draw_thermometer(x + 5, cy - 13, 26, 9, 5, ink);
-      else draw_arrow(x + 5, cy - 13, high, 26, 8, 13, 3, ink);
+      else draw_tall_mark(x + 5, cy - 13, high, ink);
   }
   if (font_active()) {
     // Right-aligned after the mark, with a below-zero minus as a flat 5x2 bar 1 px before the
