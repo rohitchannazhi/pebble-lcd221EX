@@ -1410,8 +1410,15 @@ static void draw_number(int x, int y, int w, int h, const char *text, GColor ink
   s_settings.ghosts = ghosts;
 }
 
-// One value's layout at digit width `w`: its text, the mark's width, whether the minus is a bar
-// before the digits (or, bar_above, over LO / HI / FL), and the whole width.
+// The gap between a mark and its number (the letters of LO / HI / FL, and fonts' digits, have
+// side bearings of their own).
+static int range_gap(void) {
+  return s_settings.range_marks == MARKS_LOHI ? 2 : font_active() ? 3 : 4;
+}
+
+// One value's layout at digit width `w` (or, in a font, in group `g`): its text, the mark's width,
+// whether the minus is a bar before the digits (or, bar_above, over the mark when the number is
+// too long for it there), and the whole width.
 static const char *const RANGE_LETTERS[] = { "LO", "HI", "FL" };
 #define RANGE_BAR_W 5
 typedef struct {
@@ -1420,19 +1427,19 @@ typedef struct {
   bool bar, bar_above;
 } RangeLayout;
 
-static RangeLayout range_layout(int t10, bool valid, int kind, int w) {
+static RangeLayout range_layout(int t10, bool valid, int kind, int w, FontGroup g) {
   RangeLayout l;
   const bool font = font_active(), feels = kind == RANGE_FEELS;
   const bool tri = s_settings.range_marks == MARKS_TRIANGLES, lohi = s_settings.range_marks == MARKS_LOHI;
-  const int temp = display_temp(t10), v = abs(temp), gap = lohi ? 2 : 4;
+  const int temp = display_temp(t10), v = abs(temp), gap = range_gap();
   if (valid) snprintf(l.text, sizeof(l.text), "%d", v);
   else snprintf(l.text, sizeof(l.text), "--");
-  l.mw = lohi ? (font ? font_text_width(FG_LABEL, RANGE_LETTERS[kind]) : 14) : tri ? (feels ? 7 : 15) : (feels ? 9 : 13);
-  l.nw = font ? font_text_width(FG_RANGE, l.text) : number_width(l.text, w);
+  l.mw = lohi ? (font ? font_text_width(FG_LABEL, RANGE_LETTERS[kind]) : 14) : tri ? (feels ? 7 : 13) : (feels ? 9 : 13);
+  l.nw = font ? font_text_width(g, l.text) : number_width(l.text, w);
   l.bar = valid && temp < 0 && !tri;
   l.bar_above = false;
   l.total = l.mw + gap + (l.bar ? RANGE_BAR_W + 2 : 0) + l.nw;
-  if (l.bar && lohi && l.total > RANGE_SLOT_W + 2) {  // a long negative number: the minus over the letters
+  if (l.bar && l.total > RANGE_SLOT_W) {  // a long negative number: the minus over the mark
     l.bar = false;
     l.bar_above = true;
     l.total -= RANGE_BAR_W + 2;
@@ -1440,14 +1447,17 @@ static RangeLayout range_layout(int t10, bool valid, int kind, int w) {
   return l;
 }
 
+// Whether a value fits its slot with a little air beside the dividers, its minus (if any) before
+// the digits.
+static bool range_fits(RangeLayout l) { return l.total <= RANGE_SLOT_W - 2 && !l.bar_above; }
+
 // The digits' size in segments or dots, the same for all three values: as wide as the widest
 // value lets them be in its slot (RANGE_DIGIT_W at least), and as tall in proportion.
 static int range_digit_w(int lo, int hi, int feels, bool valid, bool feels_valid) {
   for (int w = RANGE_DIGIT_W_MAX; w > RANGE_DIGIT_W; w--) {
-    const int room = RANGE_SLOT_W - 2;  // a little air beside the dividers
-    if (range_layout(lo, valid, RANGE_LOW, w).total <= room &&
-        range_layout(hi, valid, RANGE_HIGH, w).total <= room &&
-        range_layout(feels, feels_valid, RANGE_FEELS, w).total <= room) {
+    if (range_fits(range_layout(lo, valid, RANGE_LOW, w, FG_RANGE)) &&
+        range_fits(range_layout(hi, valid, RANGE_HIGH, w, FG_RANGE)) &&
+        range_fits(range_layout(feels, feels_valid, RANGE_FEELS, w, FG_RANGE))) {
       return w;
     }
   }
@@ -1455,18 +1465,26 @@ static int range_digit_w(int lo, int hi, int feels, bool valid, bool feels_valid
 }
 static int range_digit_h(int w) { return w * RANGE_DIGIT_H / RANGE_DIGIT_W; }
 
-static void draw_range_value(int x, int t10, bool valid, int kind, int w, GColor ink) {
+// In a font: the range size, or the date's (a little smaller) when a number wouldn't fit its slot.
+static FontGroup range_group(int lo, int hi, int feels, bool valid, bool feels_valid) {
+  const bool fit = range_fits(range_layout(lo, valid, RANGE_LOW, 0, FG_RANGE)) &&
+                   range_fits(range_layout(hi, valid, RANGE_HIGH, 0, FG_RANGE)) &&
+                   range_fits(range_layout(feels, feels_valid, RANGE_FEELS, 0, FG_RANGE));
+  return fit ? FG_RANGE : FG_DATE;
+}
+
+static void draw_range_value(int x, int t10, bool valid, int kind, int w, FontGroup g, GColor ink) {
   const bool font = font_active();
-  const int h = font ? font_height(FG_RANGE) : range_digit_h(w);
+  const int h = font ? font_height(g) : range_digit_h(w);
   const int y = row3_base(h) - h, cy = y + h / 2;  // the digits' top and middle
   const bool high = kind == RANGE_HIGH, feels = kind == RANGE_FEELS;
   const bool tri = s_settings.range_marks == MARKS_TRIANGLES, lohi = s_settings.range_marks == MARKS_LOHI;
-  const int GAP = lohi ? 2 : 4;  // between the mark and the number (the letters have side bearings)
+  const int GAP = range_gap();
   const bool neg = valid && display_temp(t10) < 0;
   // The mark's width, and the number's: its digits, and before them a minus only when below zero
   // (with the triangles, above the mark).
   const int label_h = font ? font_height(FG_LABEL) : 10;
-  const RangeLayout l = range_layout(t10, valid, kind, w);
+  const RangeLayout l = range_layout(t10, valid, kind, w, g);
   const int mw = l.mw, total = l.total;
   const bool bar = l.bar, bar_above = l.bar_above;
   const char *const text = l.text, *const *const LETTERS = RANGE_LETTERS;
@@ -1474,25 +1492,25 @@ static void draw_range_value(int x, int t10, bool valid, int kind, int w, GColor
   int mx = x + (RANGE_SLOT_W - total) / 2;
   if (mx < x - 2) mx = x - 2;
   const int cx = mx + mw / 2;
-  if (tri) {  // a 15x8 triangle (or a 12 px thermometer), with a below-zero minus above it
+  if (tri) {  // a 13x7 triangle (or a 12 px thermometer), with a below-zero minus above it
     if (feels) draw_thermometer(cx, cy - 6, 12, 7, 5, ink);
-    else draw_arrow(cx, cy - 4, high, 8, 8, 15, 0, ink);
-    if (neg) fill(cx - 5, cy - 13, 11, 3, ink, false);
+    else draw_arrow(cx, cy - 4, high, 7, 7, 13, 0, ink);
+    if (neg) fill(cx - 4, cy - 12, 9, 2, ink, false);
   } else if (lohi) {
     if (font) font_draw_text(FG_LABEL, LETTERS[kind], mx, 0, cy + label_h / 2, ALIGN_LEFT, ink, DENSITY_FULL);
     else draw_small_letters(mx, cy - 5, LETTERS[kind], ink);
     if (bar_above) fill(mx + (mw - RANGE_BAR_W) / 2, cy - label_h / 2 - 5, RANGE_BAR_W, 2, ink, false);
-  } else if (feels) {
-    draw_thermometer(cx, cy - 13, 26, 9, 5, ink);
   } else {
-    draw_tall_mark(cx, cy - 13, high, ink);
+    if (feels) draw_thermometer(cx, cy - 13, 26, 9, 5, ink);
+    else draw_tall_mark(cx, cy - 13, high, ink);
+    if (bar_above) fill(cx - 4, cy - 17, 9, 2, ink, false);
   }
   int nx = mx + mw + GAP;
   if (bar) {
     fill(nx, cy - 1, RANGE_BAR_W, font || s_matrix ? 2 : 3, ink, false);
     nx += RANGE_BAR_W + 2;
   }
-  if (font) font_draw_text(FG_RANGE, text, nx, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
+  if (font) font_draw_text(g, text, nx, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
   else draw_number(nx, y, w, h, text, ink);
 }
 
@@ -1522,11 +1540,12 @@ static void draw_range_divider(int x, int top, int bottom) {
 
 static void draw_temperature_range(void) {
   const bool valid = range_valid(), feels_valid = weather_valid() && s_weather.has_feels;
-  const int w = font_active() ? RANGE_DIGIT_W
-      : range_digit_w(s_weather.temp_min, s_weather.temp_max, s_weather.feels, valid, feels_valid);
-  draw_range_value(RANGE_LOW_X, s_weather.temp_min, valid, RANGE_LOW, w, s_col[COL_DATE]);
-  draw_range_value(RANGE_HIGH_X, s_weather.temp_max, valid, RANGE_HIGH, w, s_col[COL_DATE]);
-  draw_range_value(RANGE_FEELS_X, s_weather.feels, feels_valid, RANGE_FEELS, w, s_col[COL_DATE]);
+  const int lo = s_weather.temp_min, hi = s_weather.temp_max, feels = s_weather.feels;
+  const int w = font_active() ? RANGE_DIGIT_W : range_digit_w(lo, hi, feels, valid, feels_valid);
+  const FontGroup g = font_active() ? range_group(lo, hi, feels, valid, feels_valid) : FG_RANGE;
+  draw_range_value(RANGE_LOW_X, lo, valid, RANGE_LOW, w, g, s_col[COL_DATE]);
+  draw_range_value(RANGE_HIGH_X, hi, valid, RANGE_HIGH, w, g, s_col[COL_DATE]);
+  draw_range_value(RANGE_FEELS_X, feels, feels_valid, RANGE_FEELS, w, g, s_col[COL_DATE]);
   const int h = font_active() ? font_height(FG_RANGE) : range_digit_h(w);
   const int dh = h > RANGE_DIGIT_H ? h : RANGE_DIGIT_H, base = row3_base(dh);
   draw_range_divider(RANGE_DIV_X, base - dh - 2, base + 1);
