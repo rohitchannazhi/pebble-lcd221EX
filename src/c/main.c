@@ -134,7 +134,7 @@ typedef enum {
   COL_EDGE, COL_LCD, COL_UNLIT,                                            // the LCD window
   COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_FRAME, COL_SIG, COL_MUTE: unused)
   COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,                               // the time
-  COL_DST, COL_DATE, COL_RULES, COL_RIGHT,                                 // bottom row of the LCD
+  COL_DST, COL_DATE, COL_RULES, COL_RIGHT,                                 // bottom row of the LCD (COL_DST: unused)
   COL_COUNT
 } ColorId;
 
@@ -812,8 +812,7 @@ static bool night_now(void) {
 }
 
 // The night colours: black on a white LCD (the unlit segments white too, so not shown) in a light
-// gray case, with red minutes and heart, dark gray lines and window edge, a light blue BT and an
-// amber DST.
+// gray case, with red minutes and heart, dark gray lines and window edge and a light blue BT.
 static void use_night_colors(void) {
   for (int i = 0; i < COL_COUNT; i++) s_col[i] = GColorBlack;
   s_col[COL_CASE] = GColorLightGray;
@@ -823,7 +822,6 @@ static void use_night_colors(void) {
   s_col[COL_BADGE] = GColorFromHEX(0xFF0000);
   s_col[COL_EDGE] = s_col[COL_RULES] = GColorDarkGray;
   s_col[COL_BT] = GColorFromHEX(0x55AAFF);
-  s_col[COL_DST] = GColorFromHEX(0xFFAA00);
 }
 
 static void apply_theme(void) {
@@ -903,7 +901,7 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the bezels ar
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y 156
-#define ROW3_DIV_X 126  // vertical divider between the low / high box and the indicators' box
+#define ROW3_DIV_X 161  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
 // line up.
@@ -1283,16 +1281,19 @@ static const char DEGREE_BITS[] =
   ".#####."
   "..###..";
 
-// Today's low and high side by side, centred in the
-// bottom row, with a short divider between them. Each is a mark (a tall arrow, a triangle, or
-// LO / HI: range_marks), a narrow slot for the "1" of 100+ and two digits; no degree mark (the
-// right box's temperature has one, and the space goes to bigger digits). Below zero, the minus
-// goes before the number (above the triangle with triangles).
-#define RANGE_DIGIT_W 15
+// Today's low and high and the feels-like temperature side by side in the bottom row, with short
+// dividers between them. Each is a mark (a tall arrow or a thermometer, a triangle or a small
+// thermometer, or LO / HI / FL: range_marks), a narrow slot for the "1" of 100+ and two digits; no
+// degree mark (the top row's temperature has one, and the space goes to bigger digits). Below
+// zero, the minus goes before the number (above the mark with triangles).
+#define RANGE_DIGIT_W 14
 #define RANGE_DIGIT_H 30
-#define RANGE_LOW_X 2     // left edge of the low's arrow
-#define RANGE_HIGH_X 66   // and of the high's
-#define RANGE_DIV_X 61    // the divider between them
+#define RANGE_LOW_X 2     // left edge of the low's mark
+#define RANGE_HIGH_X 56   // the high's
+#define RANGE_FEELS_X 110 // and the feels-like temperature's
+#define RANGE_DIV_X 53    // the dividers between them
+#define RANGE_DIV2_X 107
+enum { RANGE_LOW, RANGE_HIGH, RANGE_FEELS };
 // A filled vertical arrow, its tip up or down, centred on cx: `total` rows, of which `head` are the
 // head (widening to `head_w`) and the rest a `shaft` px wide shaft.
 static void draw_arrow(int cx, int top, bool up, int total, int head, int head_w, int shaft, GColor ink) {
@@ -1304,14 +1305,33 @@ static void draw_arrow(int cx, int top, bool up, int total, int head, int head_w
   }
 }
 
-// LO / HI in solid 3x5 dot-matrix letters (2x2 px dots), for the 7-segment style.
+// A thermometer standing centred on cx: `total` rows, a hollow tube `shaft` px wide (1 px walls,
+// a rounded top) on a solid round bulb `bulb` px across.
+static void draw_thermometer(int cx, int top, int total, int bulb, int shaft, GColor ink) {
+  const int tube = total - bulb + bulb / 2;  // the tube reaches into the bulb's middle
+  const int l = cx - (shaft - 1) / 2, r = l + shaft - 1;
+  fill(l + 1, top, shaft - 2, 1, ink, false);
+  fill(l, top + 1, 1, tube - 1, ink, false);
+  fill(r, top + 1, 1, tube - 1, ink, false);
+  fill(cx, top + tube / 2, 1, tube - tube / 2, ink, false);  // the reading, half way up
+  const int r2 = bulb * bulb, by = top + total - bulb;  // the bulb's top row
+  for (int i = 0; i < bulb; i++) {
+    const int dy = 2 * i + 1 - bulb;  // from the bulb's centre, in half pixels
+    int half = 0;
+    while ((2 * half + 2) * (2 * half + 2) + dy * dy <= r2) half++;
+    fill(cx - half, by + i, 2 * half + 1, 1, ink, false);
+  }
+}
+
+// LO / HI / FL in solid 3x5 dot-matrix letters (2x2 px dots), for the 7-segment style.
 static void draw_small_letters(int x, int y, const char *text, GColor ink) {
   static const char *const L[] = { "#..", "#..", "#..", "#..", "###" };
   static const char *const O[] = { "###", "#.#", "#.#", "#.#", "###" };
   static const char *const H[] = { "#.#", "#.#", "###", "#.#", "#.#" };
   static const char *const I[] = { "###", ".#.", ".#.", ".#.", "###" };
+  static const char *const F[] = { "###", "#..", "##.", "#..", "#.." };
   for (int k = 0; text[k]; k++) {
-    const char *const *g = text[k] == 'L' ? L : text[k] == 'O' ? O : text[k] == 'H' ? H : I;
+    const char *const *g = text[k] == 'L' ? L : text[k] == 'O' ? O : text[k] == 'H' ? H : text[k] == 'F' ? F : I;
     for (int r = 0; r < 5; r++) {
       for (int c = 0; c < 3; c++) {
         if (g[r][c] == '#') fill(x + 8 * k + 2 * c, y + 2 * r, 2, 2, ink, false);
@@ -1320,32 +1340,36 @@ static void draw_small_letters(int x, int y, const char *text, GColor ink) {
   }
 }
 
-static void draw_range_value(int x, int t10, bool valid, bool high, GColor ink) {
+static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
+  static const char *const LETTERS[] = { "LO", "HI", "FL" };
   const int h = font_active() ? font_height(FG_RANGE) : RANGE_DIGIT_H, w = RANGE_DIGIT_W;
   const int y = row3_base(h) - h, cy = y + h / 2;  // the digits' top and middle
-  const int d1 = x + 20, d2 = x + 37;  // the digits
+  const int d1 = x + 18, d2 = x + 34;  // the digits
+  const bool high = kind == RANGE_HIGH, feels = kind == RANGE_FEELS;
   int temp = display_temp(t10), v = abs(temp);
   bool neg = valid && temp < 0, hundred = valid && v >= 100;
   // The marks sit level with the middle of the digits.
   bool minus_before = true;  // the minus goes before the number, except above the triangles
   switch (s_settings.range_marks) {
-    case MARKS_TRIANGLES: {  // a 15x8 triangle, with a below-zero minus above it
+    case MARKS_TRIANGLES: {  // a 15x8 triangle (or a 12 px thermometer), with a below-zero minus above it
       const int ay = cy - 4;
-      draw_arrow(x + 7, ay, high, 8, 8, 15, 0, ink);
+      if (feels) draw_thermometer(x + 7, cy - 6, 12, 7, 5, ink);
+      else draw_arrow(x + 7, ay, high, 8, 8, 15, 0, ink);
       if (neg) fill(x + 2, ay - 9, 11, 3, ink, false);
       minus_before = false;
       break;
     }
     case MARKS_LOHI:
       if (font_active()) {
-        font_draw_text(FG_LABEL, high ? "HI" : "LO", x, 0, cy + font_height(FG_LABEL) / 2, ALIGN_LEFT, ink,
+        font_draw_text(FG_LABEL, LETTERS[kind], x, 0, cy + font_height(FG_LABEL) / 2, ALIGN_LEFT, ink,
                        DENSITY_FULL);
       } else {
-        draw_small_letters(x, cy - 5, high ? "HI" : "LO", ink);
+        draw_small_letters(x, cy - 5, LETTERS[kind], ink);
       }
       break;
-    default:  // a tall arrow: 26 px, an 8 px head 13 px wide and a 3 px shaft
-      draw_arrow(x + 5, cy - 13, high, 26, 8, 13, 3, ink);
+    default:  // a tall arrow: 26 px, an 8 px head 13 px wide and a 3 px shaft (or a thermometer)
+      if (feels) draw_thermometer(x + 5, cy - 13, 26, 9, 5, ink);
+      else draw_arrow(x + 5, cy - 13, high, 26, 8, 13, 3, ink);
   }
   if (font_active()) {
     // Right-aligned after the mark, with a below-zero minus as a short bar just before the digits
@@ -1356,7 +1380,7 @@ static void draw_range_value(int x, int t10, bool valid, bool high, GColor ink) 
     else snprintf(text, sizeof(text), "--");
     const bool bar = neg && minus_before;
     const int mark_end = s_settings.range_marks == MARKS_LOHI ? x + font_text_width(FG_LABEL, "LO") + 2 : x + 12;
-    int right = x + 52;
+    int right = x + 48;
     const int start = right - font_text_width(FG_RANGE, text) - (bar ? 7 : 0);
     if (start < mark_end) right += mark_end - start < 5 ? mark_end - start : 5;
     font_draw_text(FG_RANGE, text, right - 40, 40, y + h, ALIGN_RIGHT, ink, DENSITY_FULL);
@@ -1377,8 +1401,8 @@ static void draw_range_value(int x, int t10, bool valid, bool high, GColor ink) 
   draw_digit(d1, y, w, h, minus_digit ? DIGIT_MINUS : (v >= 10) ? v / 10 % 10 : DIGIT_BLANK, ink);
   draw_digit(d2, y, w, h, v % 10, ink);
   if (neg && minus_before && v >= 10) {  // (clear of LO / HI, which is wider than an arrow)
-    if (s_settings.range_marks == MARKS_LOHI) fill(x + 15, cy - 1, 4, 3, ink, false);
-    else fill(x + 13, cy - 1, 6, 3, ink, false);
+    if (s_settings.range_marks == MARKS_LOHI) fill(x + 15, cy - 1, 2, 3, ink, false);
+    else fill(x + 13, cy - 1, 4, 3, ink, false);
   }
 }
 
@@ -1408,10 +1432,13 @@ static void draw_range_divider(int x, int top, int bottom) {
 
 static void draw_temperature_range(void) {
   const bool valid = range_valid();
-  draw_range_value(RANGE_LOW_X, s_weather.temp_min, valid, false, s_col[COL_DATE]);
-  draw_range_value(RANGE_HIGH_X, s_weather.temp_max, valid, true, s_col[COL_DATE]);
+  draw_range_value(RANGE_LOW_X, s_weather.temp_min, valid, RANGE_LOW, s_col[COL_DATE]);
+  draw_range_value(RANGE_HIGH_X, s_weather.temp_max, valid, RANGE_HIGH, s_col[COL_DATE]);
+  draw_range_value(RANGE_FEELS_X, s_weather.feels, weather_valid() && s_weather.has_feels, RANGE_FEELS,
+                   s_col[COL_DATE]);
   const int base = row3_base(RANGE_DIGIT_H);
   draw_range_divider(RANGE_DIV_X, base - RANGE_DIGIT_H - 2, base + 1);
+  draw_range_divider(RANGE_DIV2_X, base - RANGE_DIGIT_H - 2, base + 1);
 }
 
 // Viewfinder corners of the box x0..x1, y0..y1 (the ones in `corners`): arms `a` px long, `t` thick.
@@ -1566,17 +1593,14 @@ static void draw_lcd_edges(void) {
 }
 
 static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c, int density);
-static void draw_icon_1x(int x, int y, const char *const *rows, int n, GColor c);
-static void draw_icon_scaled(int x, int y, const char *const *rows, int n, int size, GColor c);
 
-// The weather layout's top row, right of the weekday: the current temperature in the digit style
-// (two digits WX_H px tall, a minus slot, the degree mark), and in the corner a column as tall as
-// it: the feels-like temperature (the bezel font's smaller digits and a degree mark) over a picture
-// of the weather (none while there is no recent weather).
-#define WX_H 34        // the temperature's height, from BOX_TOP
-#define WX_COL_R 194   // the corner column's right edge
+// The weather layout's top row, right of the weekday: a picture of the weather and the current
+// temperature in the digit style (two digits WX_H px tall, a minus slot, the degree mark; no
+// picture while there is no recent weather). It reaches below the weekday, down to WX_H.
+#define WX_ICON_X 110  // the picture's left edge (or further right, clear of a font's weekday)
+#define WX_H 34        // from BOX_TOP
 static void draw_weather_box(void) {
-  // 13x13 pictures, scaled to the room under the feels-like temperature.
+  // 13x13 pictures, drawn at twice the size.
   static const char *const SUN[] = { "......#......", ".#....#....#.", "..#.......#..", ".....###.....",
     "....#####....", "...#######...", "##.#######.##", "...#######...", "....#####....", ".....###.....",
     "..#.......#..", ".#....#....#.", "......#......" };
@@ -1609,51 +1633,42 @@ static void draw_weather_box(void) {
     [WX_SNOW] = { SNOW, ARRAY_LENGTH(SNOW) }, [WX_STORM] = { STORM, ARRAY_LENGTH(STORM) },
     [WX_FOG] = { FOG, ARRAY_LENGTH(FOG) },
   };
-  static const char *const DEGREE[] = { ".##.", "#..#", "#..#", ".##." };
-  enum { DEG_W = 4, PIC_GAP = 3 };
   const GColor ink = s_col[COL_RIGHT];
   const int y = BOX_TOP, h = WX_H;
   const bool valid = weather_valid();
   const int temp = display_temp(s_weather.temp), v = abs(temp);
   const bool neg = valid && temp < 0;
-  // The temperature's height (its digits' ink).
-  const int th = font_active() ? font_height(FG_RANGE) : h, ty = y + (h - th) / 2;
-  // The corner column, as tall as the temperature: the feels-like temperature on top, the picture
-  // (its 13x13 grid scaled to the room left) centred under it.
-  char feels[6];
-  if (valid && s_weather.has_feels) snprintf(feels, sizeof(feels), "%d", display_temp(s_weather.feels));
-  else snprintf(feels, sizeof(feels), "--");
-  const int cap = BEZEL_CAP[BG_SMALL], fw = bezel_text_width(BG_SMALL, feels) + 1 + DEG_W;
-  const int pic = th - cap - PIC_GAP;  // the picture's size
-  const int col_w = fw > pic ? fw : pic;
-  const int col_x = WX_COL_R - col_w, right = col_x - 4;
-  const int fx = col_x + (col_w - fw) / 2;
-  bezel_draw_text(BG_SMALL, feels, fx, ty, ink);
-  draw_icon_1x(fx + fw - DEG_W, ty, DEGREE, ARRAY_LENGTH(DEGREE), ink);
-  const int c = s_weather.condition;
-  if (valid && c > WX_NONE && c < WX_COUNT) {
-    const int ph = ICONS[c].n * pic / 13;  // shorter pictures stay shorter
-    draw_icon_scaled(col_x + (col_w - pic) / 2, ty + cap + PIC_GAP + (pic - ph) / 2, ICONS[c].rows, ICONS[c].n, pic, ink);
-  }
-  // The temperature, its degree mark ending `right`.
-  if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
-    char text[6];
+  int icon_x = WX_ICON_X;
+  char text[6];
+  int tw = 0;
+  if (font_active()) {  // clear of the weekday and day of the month ("MON 05")
+    const int end = WEEKDAY_X + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]) + 4 + font_text_width(FG_WEEKDAY, "00");
+    if (end + 3 > icon_x) icon_x = end + 3;
     if (valid) snprintf(text, sizeof(text), "%d", temp);
     else snprintf(text, sizeof(text), "--");
-    font_draw_text(FG_RANGE, text, right - 9 - font_text_width(FG_RANGE, text), 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
-    draw_dots(right - 7, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+    tw = font_text_width(FG_RANGE, text);
+    // A wide temperature ("-12") moves the picture left, as far as the day of the month.
+    const int room = 182 - tw - 4 - 26;
+    if (room < icon_x) icon_x = room > end + 3 ? room : end + 3;
+  }
+  const int c = s_weather.condition;
+  if (valid && c > WX_NONE && c < WX_COUNT) {
+    draw_icon_2x(icon_x, y + (h - 2 * ICONS[c].n) / 2, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
+  }
+  if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
+    font_draw_text(FG_RANGE, text, 182 - tw, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
+    draw_dots(184, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
   }
   // The minus slot, then two digits 16 px wide (segments, or the 5x7 dot matrix).
-  const int x = right - 52;
   if (s_matrix) {
-    if (neg) draw_matrix_sign(x, y, h, false, 3, ink);
+    if (neg) draw_matrix_sign(139, y, h, false, 3, ink);
   } else {
-    draw_segments(x, y, 7, h, neg ? SEG_G : 0, SEG_G, ink);
+    draw_segments(139, y, 7, h, neg ? SEG_G : 0, SEG_G, ink);
   }
-  draw_digit(x + 9, y, 16, h, !valid ? DIGIT_MINUS : v >= 10 ? v / 10 % 10 : DIGIT_BLANK, ink);
-  draw_digit(x + 27, y, 16, h, !valid ? DIGIT_MINUS : v % 10, ink);
-  draw_dots(x + 45, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+  draw_digit(148, y, 16, h, !valid ? DIGIT_MINUS : v >= 10 ? v / 10 % 10 : DIGIT_BLANK, ink);
+  draw_digit(166, y, 16, h, !valid ? DIGIT_MINUS : v % 10, ink);
+  draw_dots(184, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
 }
 
 // The dotted LCD background: the unlit segments' colour on a quarter of the background's pixels
@@ -1908,7 +1923,7 @@ static void draw_bottom_bezel(GContext *ctx) {
   if (s_settings.show_sun) draw_sun_event(ctx, 30 + bezel_width(g, hr_text, 40), label_left);
 }
 
-#define INDICATORS 4  // BT, CHG, DST and (in 12-hour time) PM
+#define INDICATORS 3  // BT, CHG and (in 12-hour time) PM
 
 // One indicator: its label (NULL: not shown in this layout), whether it is on, and its colour when on.
 typedef struct {
@@ -2024,28 +2039,19 @@ static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r) {
 
 // Pills: each indicator in its own rounded outline; an active one is filled with its colour and
 // its label cut out of it, an inactive one is a faint dotted outline with a faint label.
-// The pills, close together in the middle of the box.
+// The pills, one above the other in the middle of the box.
 #define PILL_W 32
-#define PILL_H 18
-#define PILL_R 4
-#define PILL_GAP_X 4
+#define PILL_H 13
+#define PILL_R 3
 #define PILL_GAP_Y 2
 static void draw_indicator_pills(GContext *ctx, const Indicator *ind) {
-  // CHG and BT on top, DST and PM below (in 24-hour time, with no PM, DST under BT and CHG alone
-  // on the left, level with the middle of the two).
   const int pw = PILL_W, ph = PILL_H, pr = PILL_R;
-  const int gx = (IND_W - 2 * PILL_W - PILL_GAP_X) / 2, gy = (IND_H - 2 * PILL_H - PILL_GAP_Y) / 2;
-  const int right_x = gx + PILL_W + PILL_GAP_X, left_x = gx;
-  const int top_y = gy, bottom_y = gy + PILL_H + PILL_GAP_Y;
-  const uint8_t SLOT[INDICATORS][2] = {
-    { right_x, top_y },                                          // BT
-    { left_x, ind[3].label ? top_y : (top_y + bottom_y) / 2 },   // CHG
-    { ind[3].label ? left_x : right_x, bottom_y },               // DST
-    { right_x, bottom_y },                                       // PM
-  };
+  int n = 0;  // BT, CHG and (in 12-hour time) PM, from the top
+  for (int i = 0; i < INDICATORS; i++) n += ind[i].label != NULL;
+  const int x = IND_X0 + (IND_W - pw) / 2, y0 = IND_Y0 + (IND_H - n * ph - (n - 1) * PILL_GAP_Y) / 2;
   for (int i = 0; i < INDICATORS; i++) {
     if (!ind[i].label || (!ind[i].on && !s_settings.ghosts)) continue;
-    const int x = IND_X0 + SLOT[i][0], y = IND_Y0 + SLOT[i][1];
+    const int y = y0 + i * (ph + PILL_GAP_Y);
     // A lit pill's label: black, except in a pill darker than dark gray (black, navy, dark red...):
     // there the LCD's colour, or white on a dark LCD.
     const GColor text = pill_is_dark(ind[i].ink) ? (pill_is_dark(s_lcd) ? GColorWhite : s_lcd) : GColorBlack;
@@ -2070,55 +2076,29 @@ static void draw_indicator_pills(GContext *ctx, const Indicator *ind) {
   }
 }
 
-// Active only: the labels of the indicators that are on, right-justified, two to a row, the block
-// centred in the box. Nothing is shown for
-// the others.
+// Active only: the labels of the indicators that are on, right-justified one above the other,
+// the block centred in the box. Nothing is shown for the others.
 static void draw_indicator_active(GContext *ctx, const Indicator *ind) {
-  int n = 0, count = 0, w = 0;  // w: the widest lit label
+  int count = 0, w = 0;  // w: the widest lit label
   for (int i = 0; i < INDICATORS; i++) {
     if (!ind[i].label || !ind[i].on) continue;
     count++;
     const int lw = indicator_label_width(ind[i].label);
     if (lw > w) w = lw;
   }
-  if (w > 32) w = 32;
-  // Two columns, each as wide as the widest label, centred in the box; a row's only one on the right.
-  const int gap = 6, x0 = IND_X0 + (IND_W - (count > 1 ? 2 * w + gap : w)) / 2;
+  if (w > IND_W - 4) w = IND_W - 4;
+  const int x0 = IND_X0 + (IND_W - w) / 2;
+  int n = 0;
   for (int i = 0; i < INDICATORS; i++) {
     if (!ind[i].label || !ind[i].on) continue;
-    const int rows = (count + 1) / 2, row = n / 2;
-    const int col = count == 1 ? 0 : count - 2 * row >= 2 ? n % 2 : 1;
-    const int y = IND_Y0 + (IND_H - (16 * rows - 4)) / 2 + 16 * row;
-    draw_indicator_label(ctx, &ind[i], GRect(x0 + (w + gap) * col, y, w, 12), ALIGN_RIGHT);
+    const int y = IND_Y0 + (IND_H - (15 * count - 3)) / 2 + 15 * n;
+    draw_indicator_label(ctx, &ind[i], GRect(x0, y, w, 12), ALIGN_RIGHT);
     n++;
   }
 }
 
 // Icons (double-size pixel art), in one row: Bluetooth, charging and daylight saving time (the
 // sun), with PM as a label below them in 12-hour time. Faint dots when off.
-// A picture on a 13x13 grid, scaled (nearest pixel) to `size` px for the 13 rows, in full.
-static void draw_icon_scaled(int x, int y, const char *const *rows, int n, int size, GColor c) {
-  const int h = n * size / 13;
-  for (int r = 0; r < h; r++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y + r);
-    const char *bits = rows[r * 13 / size];
-    for (int k = 0; k < size; k++) {
-      const int xx = x + k, src = k * 13 / size;
-      if (src < (int)strlen(bits) && bits[src] == '#' && xx >= row.min_x && xx <= row.max_x) row.data[xx] = c.argb;
-    }
-  }
-}
-
-// The same at its own size, in full.
-static void draw_icon_1x(int x, int y, const char *const *rows, int n, GColor c) {
-  for (int r = 0; r < n; r++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y + r);
-    for (int k = 0; rows[r][k]; k++) {
-      if (rows[r][k] == '#' && x + k >= row.min_x && x + k <= row.max_x) row.data[x + k] = c.argb;
-    }
-  }
-}
-
 static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c, int density) {
   for (int r = 0; r < 2 * n; r++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y + r);
@@ -2131,16 +2111,15 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
+// Icons: Bluetooth and a bolt side by side, PM (12-hour time) under them.
 static void draw_indicator_icons(GContext *ctx, const Indicator *ind) {
   static const char *const BT[] = { "..#..", "..##.", "#.#.#", ".###.", "..#..", ".###.", "#.#.#", "..##.", "..#.." };
   static const char *const BOLT[] = { "...##", "..##.", ".##..", "#####", "..##.", ".##..", "##..." };
-  static const char *const SUN[] = { "....#....", ".#.....#.", "...###...", "..#####..", "#.#####.#",
-                                     "..#####..", "...###...", ".#.....#.", "....#...." };
-  const bool pm = ind[3].label != NULL;
+  const bool pm = ind[2].label != NULL;
   const int top = IND_Y0 + (pm ? 4 : (IND_H - 18) / 2);  // the icons' 18 px row
+  const int x0 = IND_X0 + (IND_W - 26) / 2;  // two 10 px icons, 6 px apart
   struct { const char *const *rows; int n; int x; int ind; } icon[] = {
-    { BT, ARRAY_LENGTH(BT), IND_X0 + 7, 0 }, { BOLT, ARRAY_LENGTH(BOLT), IND_X0 + 27, 1 },
-    { SUN, ARRAY_LENGTH(SUN), IND_X0 + 46, 2 },
+    { BT, ARRAY_LENGTH(BT), x0, 0 }, { BOLT, ARRAY_LENGTH(BOLT), x0 + 16, 1 },
   };
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
   for (unsigned k = 0; k < ARRAY_LENGTH(icon); k++) {
@@ -2151,23 +2130,20 @@ static void draw_indicator_icons(GContext *ctx, const Indicator *ind) {
   }
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
-  if (pm && (ind[3].on || s_settings.ghosts)) {
-    draw_indicator_label(ctx, &ind[3], GRect(IND_X0 + 24, IND_Y0 + 30, 24, LABEL_H), ALIGN_CENTER);
+  if (pm && (ind[2].on || s_settings.ghosts)) {
+    draw_indicator_label(ctx, &ind[2], GRect(IND_X0 + (IND_W - 24) / 2, IND_Y0 + 30, 24, LABEL_H), ALIGN_CENTER);
   }
 }
 
-// The indicators, in the chosen style: lit (ink) when active, faint otherwise. DST is lit while
-// daylight saving time is in effect in the watch's time zone (the phone provides the zone; the
-// watch's own clock knows when DST applies).
+// The indicators, in the chosen style: lit (ink) when active, faint otherwise.
 static void draw_indicators(GContext *ctx) {
   // On the charger but no longer charging: the battery is full.
   const bool full = s_battery.is_plugged && !s_battery.is_charging;
-  // In the order BT, CHG, DST, PM (12-hour time only). (Quiet Time is shown by the colon: a line;
+  // In the order BT, CHG, PM (12-hour time only). (Quiet Time is shown by the colon: a line;
   // the chance of rain is on the bottom bezel.)
   const Indicator ind[INDICATORS] = {
     { "BT",   s_connected, s_col[COL_BT] },
     { full ? "FULL" : "CHG", s_battery.is_charging || full, s_col[COL_CHG] },
-    { "DST",  s_now.tm_isdst > 0, s_col[COL_DST] },
     { is_24h() ? NULL : "PM", s_now.tm_hour >= 12, s_col[COL_PM] },
   };
   switch (s_settings.indicator_style) {

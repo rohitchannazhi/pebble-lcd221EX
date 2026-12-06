@@ -53,11 +53,11 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "RangeMarks", "label": "Min / max marks", "defaultValue": "tall",
-        "description": "The bottom row shows today's low and high temperature, for where your phone is.",
+        "description": "The bottom row shows today's low and high temperature and the feels-like temperature (a thermometer, or FL), for where your phone is.",
         "options": [
           { "label": "Tall arrows", "value": "tall" },
           { "label": "Triangles", "value": "triangles" },
-          { "label": "LO / HI", "value": "lohi" }
+          { "label": "LO / HI / FL", "value": "lohi" }
         ]
       }
     ]
@@ -147,7 +147,7 @@ module.exports = [
       {
         "type": "toggle", "messageKey": "NightMode", "label": "Night mode",
         "defaultValue": false,
-        "description": "From sunset to sunrise (the times come with the weather): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines, a light blue BT and an amber DST, in the Night digit style below. Custom colors and Inverted colors apply in the day."
+        "description": "From sunset to sunrise (the times come with the weather): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines, and a light blue BT, in the Night digit style below. Custom colors and Inverted colors apply in the day."
       },
       {
         "type": "select", "messageKey": "NightDigits", "label": "Night digit style", "defaultValue": "day",
@@ -208,7 +208,7 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "IndicatorStyle", "label": "Indicators", "defaultValue": "pills",
-        "description": "How BT, CHG, DST and (in 12-hour time) PM are shown in the bottom row's right box. During Quiet Time the colon of the time is a line.",
+        "description": "How BT, CHG and (in 12-hour time) PM are shown in the bottom row's right box. During Quiet Time the colon of the time is a line.",
         "options": [
           { "label": "Pills", "value": "pills" },
           { "label": "Active only", "value": "active" },
@@ -279,7 +279,6 @@ module.exports = [
       colorItem("ColWeekday", "Weekday and day", "000000"),
       colorItem("ColBt", "BT", "000000"),
       colorItem("ColChg", "CHG / FULL", "000000"),
-      colorItem("ColDst", "DST", "000000"),
       colorItem("ColPm", "PM", "000000"),
       colorHeading("Time"),
       colorItem("ColHours", "Hour digits", "000000"),
