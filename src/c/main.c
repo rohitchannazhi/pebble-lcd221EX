@@ -1282,16 +1282,17 @@ static const char DEGREE_BITS[] =
 
 // Today's low and high and the feels-like temperature side by side in the bottom row, with short
 // dividers between them. Each is a mark (fading chevrons or a thermometer, a triangle or a small
-// thermometer, or LO / HI / FL: range_marks), a narrow slot for the "1" of 100+ and two digits; no
-// degree mark (the top row's temperature has one, and the space goes to bigger digits). Below
-// zero, the minus goes before the number (above the mark with triangles).
+// thermometer, or LO / HI / FL: range_marks) and the number, centred together in its slot: only
+// the digits it has (no unlit ones) and a minus only below zero (before the digits, or above the
+// mark with triangles); no degree mark (the top row's temperature has one).
 #define RANGE_DIGIT_W 13
 #define RANGE_DIGIT_H 30
-#define RANGE_LOW_X 6     // left edge of the low's mark (each is 45 px wide, clear of corner brackets)
+#define RANGE_LOW_X 6     // the low's slot (each RANGE_SLOT_W wide, clear of corner brackets)
 #define RANGE_HIGH_X 57   // the high's
 #define RANGE_FEELS_X 108 // and the feels-like temperature's
 #define RANGE_DIV_X 54    // the dividers between them
 #define RANGE_DIV2_X 105
+#define RANGE_SLOT_W 45   // each one's width
 enum { RANGE_LOW, RANGE_HIGH, RANGE_FEELS };
 // A filled vertical arrow, its tip up or down, centred on cx: `total` rows, of which `head` are the
 // head (widening to `head_w`) and the rest a `shaft` px wide shaft.
@@ -1363,77 +1364,80 @@ static void draw_small_letters(int x, int y, const char *text, GColor ink) {
   }
 }
 
+// Numbers made of only the digits they have, lit (no unlit 8s, whatever "Show unlit segments"
+// says: they would only take up room where the number of digits changes), each `w` px wide and
+// 2 px apart, except a narrow 1 (its segments, or dots, are on the right of a full-width digit).
+static int one_width(int w) { return s_matrix ? 3 * (w / 5) - 1 : 5; }
+
+static int number_width(const char *text, int w) {
+  int total = -2;
+  for (int k = 0; text[k]; k++) total += (text[k] == '1' ? one_width(w) : w) + 2;
+  return total;
+}
+
+static void draw_number(int x, int y, int w, int h, const char *text, GColor ink) {
+  const bool ghosts = s_settings.ghosts;
+  s_settings.ghosts = false;
+  for (int k = 0; text[k]; k++) {
+    if (text[k] == '1' && s_matrix) draw_matrix_sign(x, y, h, true, w / 5, ink);
+    else if (text[k] == '1') draw_segments(x + one_width(w) - w, y, w, h, SEG_B | SEG_C, SEG_B | SEG_C, ink);
+    else draw_digit(x, y, w, h, text[k] == '-' ? DIGIT_MINUS : text[k] - '0', ink);
+    x += (text[k] == '1' ? one_width(w) : w) + 2;
+  }
+  s_settings.ghosts = ghosts;
+}
+
 static void draw_range_value(int x, int t10, bool valid, int kind, GColor ink) {
   static const char *const LETTERS[] = { "LO", "HI", "FL" };
-  const int h = font_active() ? font_height(FG_RANGE) : RANGE_DIGIT_H, w = RANGE_DIGIT_W;
+  enum { BAR_W = 5 };
+  const bool font = font_active();
+  const int h = font ? font_height(FG_RANGE) : RANGE_DIGIT_H, w = RANGE_DIGIT_W;
   const int y = row3_base(h) - h, cy = y + h / 2;  // the digits' top and middle
-  const int d1 = x + 17, d2 = x + 32;  // the digits
   const bool high = kind == RANGE_HIGH, feels = kind == RANGE_FEELS;
-  int temp = display_temp(t10), v = abs(temp);
-  bool neg = valid && temp < 0, hundred = valid && v >= 100;
-  // The marks sit level with the middle of the digits.
-  bool minus_before = true;  // the minus goes before the number, except above the triangles
-  switch (s_settings.range_marks) {
-    case MARKS_TRIANGLES: {  // a 15x8 triangle (or a 12 px thermometer), with a below-zero minus above it
-      const int ay = cy - 4;
-      if (feels) draw_thermometer(x + 7, cy - 6, 12, 7, 5, ink);
-      else draw_arrow(x + 7, ay, high, 8, 8, 15, 0, ink);
-      if (neg) fill(x + 2, ay - 9, 11, 3, ink, false);
-      minus_before = false;
-      break;
-    }
-    case MARKS_LOHI:
-      if (font_active()) {
-        font_draw_text(FG_LABEL, LETTERS[kind], x, 0, cy + font_height(FG_LABEL) / 2, ALIGN_LEFT, ink,
-                       DENSITY_FULL);
-      } else {
-        draw_small_letters(x, cy - 5, LETTERS[kind], ink);
-      }
-      break;
-    default:  // fading chevrons, 26 px (or a thermometer)
-      if (feels) draw_thermometer(x + 5, cy - 13, 26, 9, 5, ink);
-      else draw_tall_mark(x + 5, cy - 13, high, ink);
+  const bool tri = s_settings.range_marks == MARKS_TRIANGLES, lohi = s_settings.range_marks == MARKS_LOHI;
+  const int GAP = lohi ? 2 : 4;  // between the mark and the number (the letters have side bearings)
+  const int temp = display_temp(t10), v = abs(temp);
+  const bool neg = valid && temp < 0;
+  // The mark's width, and the number's: its digits, and before them a minus only when below zero
+  // (with the triangles, above the mark).
+  const int label_h = font ? font_height(FG_LABEL) : 10;
+  const int mw = lohi ? (font ? font_text_width(FG_LABEL, LETTERS[kind]) : 14) : tri ? (feels ? 7 : 15) : (feels ? 9 : 13);
+  char text[6];
+  if (valid) snprintf(text, sizeof(text), "%d", v);
+  else snprintf(text, sizeof(text), "--");
+  const int nw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
+  bool bar = neg && !tri;
+  int total = mw + GAP + (bar ? BAR_W + 2 : 0) + nw;
+  bool bar_above = false;  // LO / HI / FL with a long negative number: the minus above the letters
+  if (bar && lohi && total > RANGE_SLOT_W + 2) {
+    bar = false;
+    bar_above = true;
+    total -= BAR_W + 2;
   }
-  if (font_active()) {
-    // Right-aligned after the mark, with a below-zero minus as a flat 5x2 bar 1 px before the
-    // digits (the fonts' own minus is wide). A long number may use up to 3 px more on the right
-    // rather than run into the mark; if it still doesn't fit (LO / HI / FL is wide), the minus
-    // goes above the letters instead.
-    char text[6];
-    if (valid) snprintf(text, sizeof(text), "%d", v);
-    else snprintf(text, sizeof(text), "--");
-    const bool lohi = s_settings.range_marks == MARKS_LOHI;
-    const int label_w = font_text_width(FG_LABEL, LETTERS[kind]);
-    const int mark_end = lohi ? x + label_w + 2 : x + 14, tw = font_text_width(FG_RANGE, text);  // 2 px clear
-    int right = x + 45;
-    bool bar = neg && minus_before;
-    if (bar && right - tw - 6 < mark_end + 3 && lohi) {  // above the letters
-      fill(x + (label_w - 5) / 2, cy - font_height(FG_LABEL) / 2 - 5, 5, 2, ink, false);
-      bar = false;
-    }
-    const int start = right - tw - (bar ? 6 : 0);
-    if (start < mark_end) right += mark_end - start < 3 ? mark_end - start : 3;
-    font_draw_text(FG_RANGE, text, right - 40, 40, y + h, ALIGN_RIGHT, ink, DENSITY_FULL);
-    if (bar) fill(right - tw - 6, cy - 1, 5, 2, ink, false);
-    return;
+  // The mark and the number, centred in the slot.
+  int mx = x + (RANGE_SLOT_W - total) / 2;
+  if (mx < x - 2) mx = x - 2;
+  const int cx = mx + mw / 2;
+  if (tri) {  // a 15x8 triangle (or a 12 px thermometer), with a below-zero minus above it
+    if (feels) draw_thermometer(cx, cy - 6, 12, 7, 5, ink);
+    else draw_arrow(cx, cy - 4, high, 8, 8, 15, 0, ink);
+    if (neg) fill(cx - 5, cy - 13, 11, 3, ink, false);
+  } else if (lohi) {
+    if (font) font_draw_text(FG_LABEL, LETTERS[kind], mx, 0, cy + label_h / 2, ALIGN_LEFT, ink, DENSITY_FULL);
+    else draw_small_letters(mx, cy - 5, LETTERS[kind], ink);
+    if (bar_above) fill(mx + (mw - BAR_W) / 2, cy - label_h / 2 - 5, BAR_W, 2, ink, false);
+  } else if (feels) {
+    draw_thermometer(cx, cy - 13, 26, 9, 5, ink);
+  } else {
+    draw_tall_mark(cx, cy - 13, high, ink);
   }
-  // The "1" of 100+: the right verticals of a digit placed so they land between the mark and
-  // the first digit. No unlit ghost at this size: it would crowd the digits.
-  if (hundred && s_matrix) draw_matrix_sign(x + 13, y, h, true, 2, ink);
-  else if (hundred) draw_segments(x + 3, y, w, h, SEG_B | SEG_C, SEG_B | SEG_C, ink);
-  if (!valid) {
-    draw_digit(d1, y, w, h, DIGIT_MINUS, ink);
-    draw_digit(d2, y, w, h, DIGIT_MINUS, ink);
-    return;
+  int nx = mx + mw + GAP;
+  if (bar) {
+    fill(nx, cy - 1, BAR_W, font || s_matrix ? 2 : 3, ink, false);
+    nx += BAR_W + 2;
   }
-  // Below zero, before the number: in the empty tens place, or as a short bar before it.
-  const bool minus_digit = neg && minus_before && v < 10;
-  draw_digit(d1, y, w, h, minus_digit ? DIGIT_MINUS : (v >= 10) ? v / 10 % 10 : DIGIT_BLANK, ink);
-  draw_digit(d2, y, w, h, v % 10, ink);
-  if (neg && minus_before && v >= 10) {  // (clear of LO / HI, which is wider than an arrow)
-    if (s_settings.range_marks == MARKS_LOHI) fill(x + 15, cy - 1, 2, 2, ink, false);
-    else fill(x + 13, cy - 1, 3, 2, ink, false);
-  }
+  if (font) font_draw_text(FG_RANGE, text, nx, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
+  else draw_number(nx, y, w, h, text, ink);
 }
 
 // The short divider between the low and the high (rows top..bottom), in the divider line style.
@@ -1681,6 +1685,16 @@ static void draw_weather_box(void) {
     const int room = 182 - tw - 4 - 26;
     if (room < icon_x) icon_x = room > end + 3 ? room : end + 3;
   }
+  // In segments or dots: lit digits 16 px wide (a narrow 1) ending before the degree mark, and a
+  // minus before them only below zero.
+  char digits[6];
+  if (valid) snprintf(digits, sizeof(digits), "%d", v);
+  else snprintf(digits, sizeof(digits), "--");
+  const int dx = 182 - number_width(digits, 16), sx = dx - 9;  // the digits' and the minus' left
+  if (!font_active()) {  // the picture close to the number
+    const int start = neg ? sx : dx;
+    if (start - 4 - 26 > icon_x) icon_x = start - 4 - 26;
+  }
   const int c = s_weather.condition;
   if (valid && c > WX_NONE && c < WX_COUNT) {
     draw_icon_2x(icon_x, y + (h - 2 * ICONS[c].n) / 2, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
@@ -1690,14 +1704,9 @@ static void draw_weather_box(void) {
     draw_dots(184, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
   }
-  // The minus slot, then two digits 16 px wide (segments, or the 5x7 dot matrix).
-  if (s_matrix) {
-    if (neg) draw_matrix_sign(139, y, h, false, 3, ink);
-  } else {
-    draw_segments(139, y, 7, h, neg ? SEG_G : 0, SEG_G, ink);
-  }
-  draw_digit(148, y, 16, h, !valid ? DIGIT_MINUS : v >= 10 ? v / 10 % 10 : DIGIT_BLANK, ink);
-  draw_digit(166, y, 16, h, !valid ? DIGIT_MINUS : v % 10, ink);
+  if (neg && s_matrix) draw_matrix_sign(sx, y, h, false, 3, ink);
+  else if (neg) draw_segments(sx, y, 7, h, SEG_G, SEG_G, ink);
+  draw_number(dx, y, 16, h, digits, ink);
   draw_dots(184, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
 }
 
