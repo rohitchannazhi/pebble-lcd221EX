@@ -49,7 +49,7 @@ heart rate and weather are sample values.
 | Time & date | Time format | **Follow watch** (its 12/24-hour setting), 24-hour, 12-hour |
 | | Leading zero in the hour | On (07:05), Off (`7:05`, like the original). 24-hour format only; not shown while 12-hour is selected |
 | | Leading zero in 12-hour time | Off. On shows 07:05 instead of 7:05. Not shown while 24-hour is selected |
-| | Min / max marks | **Chevrons** (three stacked chevrons fading away from the point: down beside the low, up beside the high; a thermometer beside the feels-like), Triangles (and a small thermometer), LO / HI / FL. Each mark and its number are centred together in their slot, with only the digits the number has (no unlit ones) and a minus only below zero, before the number (above the mark with Triangles) |
+| | Min / max marks | **Chevrons** (three stacked chevrons fading away from the point: down beside the low, up beside the high; a thermometer beside the feels-like), Triangles (and a small thermometer), LO / HI / FL. Each mark and its number are centred together in their slot (in the segment and dot-matrix styles the digits grow, all three alike, as far as the widest number leaves room), with only the digits the number has (no unlit ones) and a minus only below zero, before the number (above the mark with Triangles) |
 | Temperature | Temperature unit | **Follow watch** (Fahrenheit when the watch uses imperial units, otherwise Celsius), Celsius, Fahrenheit |
 | Top bezel | Show battery level | On. When off, the left text is shown instead |
 | | Left text | `30 DAY BATT` (up to 19 characters, capitals; only shown while the battery level is off) |

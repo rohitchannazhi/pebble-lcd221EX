@@ -36,3 +36,4 @@ Changed: the DST and CHG indicators are gone; BT and PM stand one above the othe
 Removed: the phone's battery level on the top bezel and the next sunrise or sunset on the bottom bezel.
 Changed: the low and high's default marks are three fading chevrons instead of long arrows.
 Changed: the temperatures show only their own digits (no faint unlit 8s) and a minus only below zero, centred in their space.
+Changed: in the segment and dot-matrix styles the low, high and feels-like digits grow (up to about a third bigger) when the numbers are short.
