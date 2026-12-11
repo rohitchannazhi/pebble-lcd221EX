@@ -1975,7 +1975,9 @@ static bool draw_rain_pill(GContext *ctx) {
   snprintf(text, sizeof(text), "%d%%", s_weather.rain - 1);
   enum { DROP_W = 7, PAD = 5, GAP = 3, H = 17, R = 5 };
   const int tw = bezel_text_width(BG_SMALL, text), w = PAD + DROP_W + GAP + tw + PAD;
-  const int x = 190 - w, y = PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - H) / 2;
+  // In the middle of the bezel (below the Center tab edge's raised middle).
+  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
+  const int x = (PBL_DISPLAY_WIDTH - w) / 2, y = top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
   // Its text as on a lit indicator pill: black, except in a pill darker than dark gray, where it is
   // the case's colour, or white on a dark case.
   const GColor pill = s_col[COL_LABEL], bg = s_col[COL_CASE];
@@ -2003,22 +2005,17 @@ static void draw_bottom_bezel(GContext *ctx) {
   char hr_text[12];
   if (s_hr > 0) snprintf(hr_text, sizeof(hr_text), "%d", s_hr);
   else snprintf(hr_text, sizeof(hr_text), "--");
-  // Both texts 13 px tall, or both 11 px when the label doesn't fit at 13.
-  const BezelGroup g = bezel_fits(BG_NORMAL, s_settings.bezel_label, 120) ? BG_NORMAL : BG_SMALL;
-  draw_bezel_text(ctx, BAR_BOTTOM, g, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
-  // The label, or while rain is possible in the next hour the chance of rain in its place.
-  if (!draw_rain_pill(ctx)) {
-    draw_bezel_text(ctx, BAR_BOTTOM, g, s_settings.bezel_label, 70, 120, GTextAlignmentRight, s_col[COL_LABEL]);
-  }
-  // Bluetooth in the middle of the bezel (below the Center tab edge's raised middle): lit while
-  // the phone is connected, faint when not.
+  draw_bezel_text(ctx, BAR_BOTTOM, BG_NORMAL, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
+  // While rain is possible in the next hour, the chance of rain in the middle.
+  draw_rain_pill(ctx);
+  // Bluetooth on the right, as far in as the heart on the left: lit while the phone is connected,
+  // faint when not.
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
   const GColor bt = s_connected ? s_col[COL_HEART] : mix_color(s_col[COL_HEART], s_col[COL_CASE], 1);
-  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
-  draw_icon(ctx, (PBL_DISPLAY_WIDTH - 9) / 2, top + (PBL_DISPLAY_HEIGHT - top - (int)ARRAY_LENGTH(BT)) / 2, BT,
-            ARRAY_LENGTH(BT), bt);
+  draw_icon(ctx, PBL_DISPLAY_WIDTH - 12 - 9, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - (int)ARRAY_LENGTH(BT)) / 2,
+            BT, ARRAY_LENGTH(BT), bt);
 }
 
 #define INDICATORS 2  // BT and (in 12-hour time) PM
@@ -2247,7 +2244,8 @@ static void draw_indicators(GContext *ctx) {
   const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
   const int y = row3_base(h) - h;  // the digits' top, level with the low / high / feels-like
   enum { BW = 15, BH = 8 };
-  const int bx = cx - BW / 2, by = y - BH - 4;
+  const int pw = bezel_text_width(BG_SMALL, "%");
+  const int bx = cx - (BW + 3 + pw) / 2, by = y - BH - 4;  // the battery, then a % after it
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
   if (font) font_draw_text(FG_RANGE, text, cx - tw / 2, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
   else draw_number(cx - tw / 2, y, w, h, text, ink);
@@ -2257,6 +2255,7 @@ static void draw_indicators(GContext *ctx) {
   fill(bx + BW - 3, by, 1, BH, ink, false);
   fill(bx + BW - 2, by + 2, 2, BH - 4, ink, false);  // the nub
   fill(bx + 2, by + 2, (BW - 7) * pct / 100 + (pct > 0), BH - 4, ink, false);
+  bezel_draw_text_on(BG_SMALL, "%", bx + BW + 3, by + (BH - BEZEL_CAP[BG_SMALL]) / 2, ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
