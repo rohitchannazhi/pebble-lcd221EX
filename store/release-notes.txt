@@ -41,3 +41,4 @@ Changed: the day of the month is bigger and further from the weekday when the te
 Fixed: in the font styles the low, high and feels-like numbers no longer run into the dividers.
 Changed: no top bezel. The step count stands on its side in the top-left corner, with a scale under it filling up towards a daily goal (new setting); the battery level is in big digits under the time; Bluetooth is on the bottom bezel's right with PM before it in the afternoon (12-hour time), and the chance of rain in its middle. The custom top and bottom texts and the indicator styles are gone.
 Changed: the time and the bottom row's digits are back to their natural proportions; the bottom bezel is a little taller; BT and PM have colours of their own.
+Changed: the battery level has just a % over it, and PM is a small pill beside BT.

@@ -1762,6 +1762,7 @@ static bool draw_rain_pill(GContext *ctx) {
   return true;
 }
 
+static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
 static void draw_bottom_bezel(GContext *ctx) {
   static const char *const HEART[] = {
     "..###...###..", ".#####.#####.", "#############", "#############", "#############",
@@ -1775,18 +1776,24 @@ static void draw_bottom_bezel(GContext *ctx) {
   // While rain is possible in the next hour, the chance of rain in the middle.
   draw_rain_pill(ctx);
   // Bluetooth on the right, as far in as the heart on the left (lit while the phone is connected,
-  // faint when not), and in 12-hour time after noon PM before it, each in its own colour.
+  // faint when not), and in 12-hour time after noon a PM pill before it, each in its own colour.
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
   const GColor bt = s_connected ? s_col[COL_BT] : mix_color(s_col[COL_BT], s_col[COL_CASE], 1);
-  const int bt_x = PBL_DISPLAY_WIDTH - 12 - 9;
-  draw_icon(ctx, bt_x, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - (int)ARRAY_LENGTH(BT)) / 2, BT, ARRAY_LENGTH(BT), bt);
+  const int bt_x = PBL_DISPLAY_WIDTH - 12 - 9, mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
+  draw_icon(ctx, bt_x, mid - (int)ARRAY_LENGTH(BT) / 2, BT, ARRAY_LENGTH(BT), bt);
   if (!is_24h() && s_now.tm_hour >= 12) {
     const GColor pm = s_col[COL_PM];
-    const int pw = bezel_text_width(BG_SMALL, "PM");
+    // A pill filled in PM's colour, the letters in the case's, a little before BT.
+    const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL];
+    const int w = pw + 8, h = cap + 6, x = bt_x - 7 - w, y = mid - h / 2;
     if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-    bezel_draw_text(BG_SMALL, "PM", bt_x - 6 - pw, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - BEZEL_CAP[BG_SMALL]) / 2, pm);
+    for (int yy = y; yy < y + h; yy++) {
+      GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
+      for (int xx = x; xx < x + w; xx++) if (in_round_rect(xx, yy, x, y, w, h, 3)) row.data[xx] = pm.argb;
+    }
+    bezel_draw_text_on(BG_SMALL, "PM", x + 4, mid - cap / 2, s_col[COL_CASE], pm, DENSITY_FULL);
     graphics_release_frame_buffer(ctx, s_fb);
     s_fb = NULL;
   }
@@ -1817,7 +1824,7 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 
 static void draw_battery(GContext *ctx) {
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
-  // like theirs, with a small battery filled to the level over them.
+  // like theirs, with a small % over them.
   const GColor ink = s_col[COL_DATE];
   const int pct = s_battery.charge_percent, cx = (ROW3_DIV_X + 2 + LCD_W) / 2;
   char text[6];
@@ -1826,19 +1833,11 @@ static void draw_battery(GContext *ctx) {
   const int w = RANGE_DIGIT_W, h = font ? font_height(FG_RANGE) : RANGE_DIGIT_H;
   const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
   const int y = row3_base(h) - h;  // the digits' top, level with the low / high / feels-like
-  enum { BW = 15, BH = 8 };
   const int pw = bezel_text_width(BG_SMALL, "%");
-  const int bx = cx - (BW + 3 + pw) / 2, by = y - BH - 4;  // the battery, then a % after it
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
   if (font) font_draw_text(FG_RANGE, text, cx - tw / 2, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
   else draw_number(cx - tw / 2, y, w, h, text, ink);
-  fill(bx, by, BW - 2, 1, ink, false);
-  fill(bx, by + BH - 1, BW - 2, 1, ink, false);
-  fill(bx, by, 1, BH, ink, false);
-  fill(bx + BW - 3, by, 1, BH, ink, false);
-  fill(bx + BW - 2, by + 2, 2, BH - 4, ink, false);  // the nub
-  fill(bx + 2, by + 2, (BW - 7) * pct / 100 + (pct > 0), BH - 4, ink, false);
-  bezel_draw_text_on(BG_SMALL, "%", bx + BW + 3, by + (BH - BEZEL_CAP[BG_SMALL]) / 2, ink, s_lcd, DENSITY_FULL);
+  bezel_draw_text_on(BG_SMALL, "%", cx - pw / 2, y - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
