@@ -164,13 +164,12 @@ module.exports = [
         ]
       },
       {
-        "type": "select", "messageKey": "LineStyle", "label": "Divider lines", "defaultValue": "solid",
+        "type": "select", "messageKey": "LineStyle", "label": "Divider lines", "defaultValue": "hud",
         "options": [
-          { "label": "Solid", "value": "solid" },
+          { "label": "HUD chamfer", "value": "hud" },
           { "label": "Segmented", "value": "segmented" },
           { "label": "Ruler ticks", "value": "ruler" },
-          { "label": "Corner brackets", "value": "brackets" },
-          { "label": "HUD chamfer", "value": "hud" }
+          { "label": "Corner brackets", "value": "brackets" }
         ]
       },
       {

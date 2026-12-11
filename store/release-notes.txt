@@ -43,3 +43,4 @@ Changed: no top bezel. The step count stands on its side in the top-left corner,
 Changed: the time and the bottom row's digits are back to their natural proportions; the bottom bezel is a little taller; BT and PM have colours of their own.
 Changed: the battery level has just a % over it, and PM is a small pill beside BT.
 New: Weather panel: the low, high and feels-like can sit on a shaded or 25% dotted background, in a colour of their own with custom colours.
+Changed: the divider lines are HUD chamfer (the new default), Segmented or Ruler ticks in the same chamfered shape, or Corner brackets; Solid is gone (it becomes HUD chamfer). The weather panel's shading stays inside the chamfer.

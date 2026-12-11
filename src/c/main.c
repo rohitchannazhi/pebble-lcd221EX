@@ -87,7 +87,8 @@ typedef struct {
   bool silver;                 // silver case instead of black (unless case_custom)
   bool inverted;               // light digits on a dark LCD
   uint8_t digit_style;         // DIGITS_SEGMENT, or one of the pre-rendered fonts
-  uint8_t line_style;          // LINES_SOLID, ... (the dividers in the bottom part of the LCD)
+  uint8_t line_style;          // LINES_HUD, ... (the dividers in the bottom part of the LCD; LINES_SOLID
+                               // is gone: older saves' becomes LINES_HUD)
   uint8_t edge_style;          // EDGE_MATCH (the divider style's edge) or one of the window edge styles
   uint8_t unused_indicator_style;  // (was pills, active only or icons for BT and PM)
   bool ghosts;                 // show faint unlit segments
@@ -1469,36 +1470,42 @@ static void draw_brackets(int x0, int x1, int y0, int y1, int corners, int a, in
 static void draw_rules(void) {
   const GColor c = s_col[COL_RULES];
   const int y0 = ROW3_LINE_Y, yb = LCD_Y + LCD_H - 1, xd = ROW3_DIV_X;
-  switch (s_settings.line_style) {
-    case LINES_SEGMENTED:  // dashes, like an instrument display
-      for (int x = 2; x < xd; x += 9) fill(x, y0, x + 6 > xd ? xd - x : 6, 2, c, false);
-      for (int y = y0 + 4; y <= yb; y += 7) fill(xd, y, 2, y + 4 > yb + 1 ? yb + 1 - y : 4, c, false);
-      break;
-    case LINES_RULER:  // a hairline with ruler ticks, a longer one every 32 px
-      fill(LCD_X, y0, xd - LCD_X, 1, c, false);
-      for (int x = 4; x < xd; x += 8) fill(x, y0 + 1, 1, x % 32 == 4 ? 3 : 1, c, false);
-      fill(xd, y0, 1, yb - y0 + 1, c, false);
-      for (int y = y0 + 8; y < yb; y += 8) fill(xd + 1, y, 2, 1, c, false);
-      break;
-    case LINES_BRACKETS: {  // no lines: each box's four corners, except the two at the bottom
-                            // outer ends while the LCD's own corner brackets are there (the
-                            // matching window edge), 2 px below them
-      const int outer_bottom = s_settings.edge_style == EDGE_MATCH ? 0 : CORNER_BL | CORNER_BR;
-      draw_brackets(2, xd - 3, y0 + 1, yb - 1, (CORNER_TL | CORNER_TR | CORNER_BR) | (outer_bottom & CORNER_BL),
-                    10, 2, c);
-      break;
+  if (s_settings.line_style == LINES_BRACKETS) {  // no lines: the box's four corners, except the
+    // bottom-left while the LCD's own corner brackets are there (the matching window edge), 2 px
+    // below them
+    const int outer_bottom = s_settings.edge_style == EDGE_MATCH ? 0 : CORNER_BL;
+    draw_brackets(2, xd - 3, y0 + 1, yb - 1, CORNER_TL | CORNER_TR | CORNER_BR | outer_bottom, 10, 2, c);
+    return;
+  }
+  // The HUD chamfer's path: a short tip bent down at the left end, the line along the top of the
+  // box, a 45-degree arm down into the divider, and the divider. HUD chamfer draws it 2 px thick;
+  // Segmented in 6 px dashes; Ruler ticks as a hairline with ticks (into the box from the line,
+  // a longer one every 32 px, and beside the divider every 8).
+  const int arm = 12, style = s_settings.line_style;
+  int k = 0;  // the steps along the path, for the dashes
+  for (int i = 4; i >= 0; i--, k++) {  // the tip, up to the line
+    if (style == LINES_RULER) fill(6 - i, y0 + i, 1, 1, c, false);
+    else if (style != LINES_SEGMENTED || k % 9 < 6) fill(6 - i, y0 + i, 2, 1, c, false);
+  }
+  for (int x = 7; x < xd - arm; x++, k++) {  // the line
+    if (style == LINES_RULER) {
+      fill(x, y0, 1, 1, c, false);
+      if (x % 8 == 4) fill(x, y0 + 1, 1, x % 32 == 4 ? 3 : 1, c, false);
+    } else if (style != LINES_SEGMENTED || k % 9 < 6) {
+      fill(x, y0, 1, 2, c, false);
     }
-    case LINES_HUD: {  // the line splits into two 45-degree arms that meet the divider, with angled tips
-      const int arm = 12;
-      fill(6, y0, xd - arm - 6 + 1, 2, c, false);
-      for (int i = 0; i < arm; i++) fill(xd - arm + i, y0 + i, 2, 1, c, false);
-      fill(xd, y0 + arm - 1, 2, yb - y0 - arm + 2, c, false);
-      for (int i = 0; i <= 4; i++) fill(6 - i, y0 + i, 2, 1, c, false);
-      break;
+  }
+  for (int i = 0; i < arm; i++, k++) {  // the arm
+    if (style == LINES_RULER) fill(xd - arm + i, y0 + i, 1, 1, c, false);
+    else if (style != LINES_SEGMENTED || k % 9 < 6) fill(xd - arm + i, y0 + i, 2, 1, c, false);
+  }
+  for (int y = y0 + arm - 1; y <= yb; y++, k++) {  // the divider
+    if (style == LINES_RULER) {
+      fill(xd, y, 1, 1, c, false);
+      if ((y - y0) % 8 == 0) fill(xd + 1, y, 2, 1, c, false);
+    } else if (style != LINES_SEGMENTED || k % 9 < 6) {
+      fill(xd, y, 2, 1, c, false);
     }
-    default:
-      fill(LCD_X, y0, xd + 2 - LCD_X, 2, c, false);
-      fill(xd, y0, 2, yb - y0 + 1, c, false);
   }
 }
 
@@ -1705,10 +1712,14 @@ static void draw_weather_panel(void) {
   // With the Center tab edge, the LCD reaches 3 rows further down in the middle: the panel too.
   const GColor c = s_col[COL_PANEL];
   const bool shaded = s_settings.weather_panel == PANEL_SHADED, tab = s_settings.edge_style == EDGE_TAB;
+  // Inside the divider's chamfered corners (all but Corner brackets: see draw_rules).
+  const bool chamfer = s_settings.line_style != LINES_BRACKETS;
   for (int y = ROW3_LINE_Y; y < LCD_Y + LCD_H + (tab ? 3 : 0); y++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
     const bool below = y >= LCD_Y + LCD_H;  // in the tab: only its LCD part
-    for (int x = LCD_X; x < ROW3_DIV_X; x++) {
+    const int i = y - ROW3_LINE_Y;
+    const int x0 = chamfer && i <= 4 ? 7 - i : LCD_X, x1 = chamfer && i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
+    for (int x = x0; x < x1; x++) {
       if (below && row.data[x] != s_lcd.argb) continue;
       if (shaded || BAYER4[y & 3][x & 3] < PANEL_DOTS_DENSITY) row.data[x] = c.argb;
     }
@@ -2134,7 +2145,7 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   if ((t = dict_find(iter, MESSAGE_KEY_LineStyle))) {
     const char *l = t->value->cstring;
     s_settings.line_style = strcmp(l, "segmented") == 0 ? LINES_SEGMENTED : strcmp(l, "ruler") == 0 ? LINES_RULER
-        : strcmp(l, "brackets") == 0 ? LINES_BRACKETS : strcmp(l, "hud") == 0 ? LINES_HUD : LINES_SOLID;
+        : strcmp(l, "brackets") == 0 ? LINES_BRACKETS : LINES_HUD;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_CaseColor))) {
@@ -2255,7 +2266,7 @@ static void init(void) {
     persist_write_data(SETTINGS_KEY, &s_settings, sizeof(s_settings));
   }
   if (s_settings.digit_style >= DIGITS_COUNT) s_settings.digit_style = DIGITS_SEGMENT;
-  if (s_settings.line_style >= LINES_COUNT) s_settings.line_style = LINES_SOLID;
+  if (s_settings.line_style >= LINES_COUNT || s_settings.line_style == LINES_SOLID) s_settings.line_style = LINES_HUD;
   if (s_settings.edge_style >= EDGE_COUNT) s_settings.edge_style = EDGE_MATCH;
   if (s_settings.range_marks >= MARKS_COUNT) s_settings.range_marks = MARKS_TALL;
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
