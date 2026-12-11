@@ -108,6 +108,7 @@ typedef struct {
   uint8_t night_mode;          // 1: the night colours from sunset to sunrise (see apply_theme)
   uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
+  uint16_t steps_goal;         // the steps scale's top (0 in older saves: STEPS_GOAL_DEFAULT)
 } Settings;
 
 typedef struct {
@@ -883,10 +884,10 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 
 // Row 1: weekday and day of the month (left) and the weather (right), in the rows
 // BOX_TOP..BOX_BOTTOM (the weather reaching a little lower).
-#define WEEKDAY_X 6
 #define WEEKDAY_Y 10
 #define BOX_TOP 10      // the row's top (= weekday top)
 #define BOX_BOTTOM 38   // and bottom (= weekday bottom)
+#define WX_H 34         // the weather's height, from BOX_TOP
 #define LABEL_H 10      // indicator label height in rows
 
 // Row 2: the time.
@@ -894,10 +895,10 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // just above the rule, and its digits are spread across nearly the whole width: the first digit's box starts about
 // 4px from the edge. (The original's PM marker, in the empty left part of that box, is an
 // indicator here.)
-#define TIME_Y 56
-#define TIME_W 33
-#define TIME_H 88
-#define STEPS_W 20      // the steps scale's column, left of the time
+#define TIME_Y 60
+#define TIME_W 35
+#define TIME_H 84
+#define STEPS_W 12      // the steps scale's column, left of the time
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y 156
@@ -1186,23 +1187,40 @@ static void bezel_draw_text_up(BezelGroup g, const char *text, int x, int y, GCo
   }
 }
 
-// Left of the time: a narrow scale filling up towards 10,000 steps (ticks every 1,000), and the
-// step count beside it on its side.
-#define STEPS_GOAL 10000
+// The step count: 5.2K, 12K.
+static void steps_text(char *text, size_t n) {
+  if (s_steps >= 10000) snprintf(text, n, "%dK", s_steps / 1000);
+  else if (s_steps >= 1000) snprintf(text, n, "%d.%dK", s_steps / 1000, s_steps % 1000 / 100);
+  else if (s_steps >= 0) snprintf(text, n, "%d", s_steps);
+  else snprintf(text, n, "--");
+}
+
+// The top row's left: the step count in the top-left corner, the weekday after it.
+#define STEPS_X 3
+int s_layout_variant;  // PREVIEW ONLY: 0, the step count in the top row; 1, above the scale
+static int weekday_x(void) {
+  if (s_layout_variant) return 6;
+  char text[12];
+  steps_text(text, sizeof(text));
+  return STEPS_X + bezel_text_width(BG_NORMAL, text) + 7;
+}
+
+// Down the left of the time, under the step count: a narrow scale filling up towards the day's
+// goal (ticks every tenth, longer at half and at the goal).
+#define STEPS_GOAL_DEFAULT 10000
 static void draw_steps_scale(void) {
   const GColor ink = s_col[COL_WEEKDAY];
-  const int top = TIME_Y + 2, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
-  const int lit = s_steps <= 0 ? 0 : s_steps >= STEPS_GOAL ? h : h * s_steps / STEPS_GOAL;
+  const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
+  const int top = s_layout_variant ? TIME_Y + 2 : BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
+  const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
   fill(3, top, 3, h - lit, s_ghost, true);
   fill(3, bottom - lit, 3, lit, ink, false);
   for (int k = 0; k <= 10; k++) fill(7, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
   char text[12];
-  if (s_steps >= 10000) snprintf(text, sizeof(text), "%dK", s_steps / 1000);
-  else if (s_steps >= 1000) snprintf(text, sizeof(text), "%d.%dK", s_steps / 1000, s_steps % 1000 / 100);
-  else if (s_steps >= 0) snprintf(text, sizeof(text), "%d", s_steps);
-  else snprintf(text, sizeof(text), "--");
-  const int tw = bezel_text_width(BG_SMALL, text);
-  bezel_draw_text_up(BG_SMALL, text, 9, top + (h + tw) / 2, ink);
+  steps_text(text, sizeof(text));
+  const int cap = s_layout_variant ? TIME_Y - 3 - BEZEL_CAP[BG_NORMAL]
+                                   : BOX_TOP + (BOX_BOTTOM - BOX_TOP - BEZEL_CAP[BG_NORMAL]) / 2;
+  bezel_draw_text_on(BG_NORMAL, text, STEPS_X, cap, ink, s_lcd, DENSITY_FULL);
 }
 
 static void draw_time(void) {
@@ -1214,8 +1232,8 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 97, STEPS_W + 138 };
-  const int colon_x = STEPS_W + 83;
+  static const int X[4] = { STEPS_W + 2, STEPS_W + 43, STEPS_W + 100, STEPS_W + 143 };
+  const int colon_x = STEPS_W + 86;
   enum { FONT_TIME_DX = 0 };
   // (PM is an indicator: see draw_indicators.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
@@ -1295,9 +1313,10 @@ static int month_day(bool draw) {
   const int d = s_now.tm_mday, h = BOX_BOTTOM - BOX_TOP;
   const GColor ink = s_col[COL_WEEKDAY];
   const int room = top_temp_start() - 5 - 26 - 5;  // the latest the date may end (the picture 5 px clear)
+  const int dx = weekday_x() - 6;  // (the positions below are for a weekday starting at 6)
   if (font_active()) {  // the date font (a size bigger), or the weekday's
     char text[3] = { '0' + d / 10, '0' + d % 10, 0 };
-    const int x0 = WEEKDAY_X + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]);
+    const int x0 = weekday_x() + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]);
     const bool wide = x0 + 8 + font_text_width(FG_DATE, text) <= room;
     const FontGroup g = wide ? FG_DATE : FG_WEEKDAY;
     const int x = x0 + (wide ? 8 : 6);
@@ -1305,7 +1324,7 @@ static int month_day(bool draw) {
     return x + font_text_width(g, text);
   }
   if (modern_row()) {  // after the 14-segment weekday, in the same size
-    const int x = 106 <= room ? 70 : 66;
+    const int x = (106 + dx <= room ? 70 : 66) + dx;
     if (draw) {
       draw_digit(x, WEEKDAY_Y, 17, h, d / 10, ink);
       draw_digit(x + 19, WEEKDAY_Y, 17, h, d % 10, ink);
@@ -1313,8 +1332,8 @@ static int month_day(bool draw) {
     return x + 36;
   }
   if (matrix_row()) {  // 5x5 dots, as wide as the weekday letters' (or a little narrower)
-    const bool wide = 119 <= room;
-    const int x = wide ? 78 : 77, px = wide ? 4 : 3, pitch = wide ? 21 : 17;
+    const bool wide = 119 + dx <= room;
+    const int x = (wide ? 78 : 77) + dx, px = wide ? 4 : 3, pitch = wide ? 21 : 17;
     if (draw) {
       draw_matrix(x, WEEKDAY_Y, MATRIX_DIGITS_5X5[d / 10], 5, 5, px, 6, px - 1, 5, ink);
       draw_matrix(x + pitch, WEEKDAY_Y, MATRIX_DIGITS_5X5[d % 10], 5, 5, px, 6, px - 1, 5, ink);
@@ -1322,8 +1341,8 @@ static int month_day(bool draw) {
     return x + pitch + 5 * px - 1;
   }
   // 7-segment digits as tall as the weekday letters, with a leading zero (05)
-  const bool wide = 111 <= room;
-  const int w = wide ? 15 : 13, x = wide ? 79 : 78;
+  const bool wide = 111 + dx <= room;
+  const int w = wide ? 15 : 13, x = (wide ? 79 : 78) + dx;
   if (draw) {
     draw_digit(x, WEEKDAY_Y, w, h, d / 10, ink);
     draw_digit(x + w + 2, WEEKDAY_Y, w, h, d % 10, ink);
@@ -1748,7 +1767,6 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 // The weather layout's top row, right of the weekday: a picture of the weather and the current
 // temperature in the digit style (two digits WX_H px tall, a minus slot, the degree mark; no
 // picture while there is no recent weather). It reaches below the weekday, down to WX_H.
-#define WX_H 34        // from BOX_TOP
 // The temperature's left edge in the top row: its digits ending before the degree mark (in a
 // font, or lit segments or dots 16 px wide), with a minus only below zero.
 static int top_temp_start(void) {
@@ -1851,12 +1869,12 @@ static void draw_lcd(void) {
   draw_lcd_edges();
   use_digits(AREA_DAY);
   if (font_active()) {  // centred on the indicators' row (2 px left: the letters have side bearings)
-    font_draw_text(FG_WEEKDAY, DAYS[s_now.tm_wday], WEEKDAY_X - 2, 0, font_weekday_base(), ALIGN_LEFT,
+    font_draw_text(FG_WEEKDAY, DAYS[s_now.tm_wday], weekday_x() - 2, 0, font_weekday_base(), ALIGN_LEFT,
                    s_col[COL_WEEKDAY], DENSITY_FULL);
   } else if (modern_row()) {
-    draw_seg14_text(WEEKDAY_X, WEEKDAY_Y, 17, BOX_BOTTOM - BOX_TOP, 19, DAYS[s_now.tm_wday], s_col[COL_WEEKDAY]);
+    draw_seg14_text(weekday_x(), WEEKDAY_Y, 17, BOX_BOTTOM - BOX_TOP, 19, DAYS[s_now.tm_wday], s_col[COL_WEEKDAY]);
   } else {
-    draw_day(WEEKDAY_X, WEEKDAY_Y, DAYS[s_now.tm_wday], s_col[COL_WEEKDAY]);
+    draw_day(weekday_x(), WEEKDAY_Y, DAYS[s_now.tm_wday], s_col[COL_WEEKDAY]);
   }
   draw_month_day();
   use_digits(AREA_TIME);
@@ -1992,13 +2010,14 @@ static void draw_bottom_bezel(GContext *ctx) {
     draw_bezel_text(ctx, BAR_BOTTOM, g, s_settings.bezel_label, 70, 120, GTextAlignmentRight, s_col[COL_LABEL]);
     label_left = 190 - bezel_width(g, s_settings.bezel_label, 120);
   }
-  // The battery in the middle: its icon and level, centred between the heart rate and the label.
-  char pct[6];
-  snprintf(pct, sizeof(pct), "%d", s_battery.charge_percent);
-  const int left = 30 + bezel_width(g, hr_text, 40), bw = 20 + 4 + bezel_width(BG_SMALL, pct, 40);
-  const int bx = (left + label_left - bw) / 2;
-  draw_battery_icon(ctx, bx, BOTTOM_CAP_Y + 1, s_col[COL_HEART]);
-  draw_bezel_text(ctx, BAR_BOTTOM, BG_SMALL, pct, bx + 24, 40, GTextAlignmentLeft, s_col[COL_HEART]);
+  // Bluetooth in the middle, between the heart rate and the label: lit while the phone is
+  // connected, faint when not.
+  static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
+                                    "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
+                                    "...##...." };
+  const int left = 30 + bezel_width(g, hr_text, 40);
+  const GColor bt = s_connected ? s_col[COL_HEART] : mix_color(s_col[COL_HEART], s_col[COL_CASE], 1);
+  draw_icon(ctx, (left + label_left - 9) / 2, BOTTOM_CAP_Y, BT, ARRAY_LENGTH(BT), bt);
 }
 
 #define INDICATORS 2  // BT and (in 12-hour time) PM
@@ -2208,17 +2227,32 @@ static void draw_indicator_icons(GContext *ctx, const Indicator *ind) {
 
 // The indicators, in the chosen style: lit (ink) when active, faint otherwise.
 static void draw_indicators(GContext *ctx) {
-  // In the order BT, PM (12-hour time only). (Quiet Time is shown by the colon: a line;
-  // the chance of rain is on the bottom bezel.)
-  const Indicator ind[INDICATORS] = {
-    { "BT",   s_connected, s_col[COL_BT] },
-    { is_24h() ? NULL : "PM", s_now.tm_hour >= 12, s_col[COL_PM] },
-  };
-  switch (s_settings.indicator_style) {
-    case IND_ACTIVE: draw_indicator_active(ctx, ind); break;
-    case IND_ICONS:  draw_indicator_icons(ctx, ind); break;
-    default:         draw_indicator_pills(ctx, ind);
+  // PM (12-hour time only): small, in the empty left part of the time's first digit box, as on
+  // the original.
+  if (!is_24h()) {
+    const Indicator pm = { "PM", s_now.tm_hour >= 12, s_col[COL_PM] };
+    // (under a font's digits; at the bottom with segments, beside a 12-hour 1's right-hand segments)
+    const int y = font_active() ? TIME_Y + (TIME_H + font_height(FG_TIME)) / 2 + 2 : TIME_Y + TIME_H - LABEL_H;
+    if (pm.on || s_settings.ghosts) draw_indicator_label(ctx, &pm, GRect(STEPS_W + 2, y, 24, LABEL_H), ALIGN_LEFT);
   }
+  // The bottom row's right box: the watch's battery, a battery outline filled to the level, and
+  // the percentage under it.
+  const GColor ink = s_col[COL_DATE];
+  const int pct = s_battery.charge_percent, bw = 26, bh = 14;
+  char text[6];
+  snprintf(text, sizeof(text), "%d%%", pct);
+  const int tw = bezel_text_width(BG_SMALL, text), total = bh + 5 + BEZEL_CAP[BG_SMALL];
+  const int x = IND_X0 + (IND_W - bw - 2) / 2, y = IND_Y0 + (IND_H - total) / 2;
+  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
+  fill(x, y, bw, 2, ink, false);
+  fill(x, y + bh - 2, bw, 2, ink, false);
+  fill(x, y, 2, bh, ink, false);
+  fill(x + bw - 2, y, 2, bh, ink, false);
+  fill(x + bw, y + 4, 2, bh - 8, ink, false);  // the nub
+  fill(x + 3, y + 3, (bw - 6) * pct / 100, bh - 6, ink, false);
+  bezel_draw_text_on(BG_SMALL, text, IND_X0 + (IND_W - tw) / 2, y + bh + 5, ink, s_lcd, DENSITY_FULL);
+  graphics_release_frame_buffer(ctx, s_fb);
+  s_fb = NULL;
 }
 
 static void canvas_update(Layer *layer, GContext *ctx) {
@@ -2505,6 +2539,11 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   // Appearance
   if ((t = dict_find(iter, MESSAGE_KEY_DigitStyle))) {
     s_settings.digit_style = parse_digit_style(t->value->cstring);
+    settings_changed = true;
+  }
+  if ((t = dict_find(iter, MESSAGE_KEY_StepsGoal))) {
+    const int v = atoi(t->value->cstring);
+    s_settings.steps_goal = v >= 1000 && v <= 50000 ? v : 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_NightDigits))) {  // "day", or a style (not a dotted one)

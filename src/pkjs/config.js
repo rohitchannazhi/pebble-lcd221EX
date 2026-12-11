@@ -95,6 +95,21 @@ module.exports = [
         "type": "toggle", "messageKey": "ShowSteps", "label": "Show step count", "defaultValue": true
       },
       {
+        "type": "select", "messageKey": "StepsGoal", "label": "Daily step goal", "defaultValue": "10000",
+        "description": "The top of the steps scale beside the time.",
+        "options": [
+          { "label": "5,000", "value": "5000" },
+          { "label": "6,000", "value": "6000" },
+          { "label": "7,500", "value": "7500" },
+          { "label": "8,000", "value": "8000" },
+          { "label": "10,000", "value": "10000" },
+          { "label": "12,000", "value": "12000" },
+          { "label": "12,500", "value": "12500" },
+          { "label": "15,000", "value": "15000" },
+          { "label": "20,000", "value": "20000" }
+        ]
+      },
+      {
         "type": "input", "messageKey": "TopRightText", "label": "Right text",
         "defaultValue": "WR 3ATM",
         "description": "Shown instead of the step count, in capitals. Leave empty for none.",
