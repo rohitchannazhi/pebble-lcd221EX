@@ -1135,10 +1135,22 @@ static void draw_time(void) {
   draw_digit(X[3], ty, tw, th, s_now.tm_min % 10, s_col[COL_MINUTES]);
 }
 
+// The weather panel's backgrounds (see draw_weather_panel).
+enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
+// With the panel in the case colour ("part of the bottom bar"), there is no bottom bar: the panel
+// runs down to the screen's bottom, and right of its divider the LCD does too (with the battery,
+// the PM pill and Bluetooth). The heart rate isn't shown.
+#define BAR_COL_X (ROW3_DIV_X + 2)
+static bool panel_bar(void) { return s_settings.weather_panel == PANEL_BAR; }
+// Whether the chance of rain is shown (a pill on the bottom bezel, or at the panel's bottom).
+static bool rain_shown(void) { return s_settings.show_rain && s_weather.rain > 1 && weather_valid(); }
+
 // The bottom line of something `h` px tall in the bottom row, centred between the divider line
-// and the bottom of the LCD.
+// and the bottom of the LCD (with no bottom bar, of the screen, or of the space above the chance of
+// rain).
 static int row3_base(int h) {
-  const int top = ROW3_LINE_Y + 2, bottom = LCD_Y + LCD_H - 1;
+  const int top = ROW3_LINE_Y + 2;
+  const int bottom = !panel_bar() ? LCD_Y + LCD_H - 1 : rain_shown() ? PBL_DISPLAY_HEIGHT - BEZEL_H - 1 : PBL_DISPLAY_HEIGHT - 1;
   return (top + bottom + 1) / 2 + h / 2;
 }
 
@@ -1471,11 +1483,6 @@ static void draw_brackets(int x0, int x1, int y0, int y1, int corners, int a, in
 // With the weather panel part of the bottom bar and the Center tab edge, the tab moves from the
 // LCD's bottom edge to the panel's top: the panel's line runs 3 px lower from the left edge to just
 // past its middle, then steps back up at 45 degrees. How far it dips at column x.
-// The weather panel's backgrounds (see draw_weather_panel).
-enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
-// With the panel part of the bottom bar, its right side meets the bar in a 45-degree chamfer this
-// big, instead of a square corner.
-#define PANEL_FOOT 7
 #define PANEL_TAB_W 68
 static int panel_tab_dip(int x) {
   if (s_settings.weather_panel != PANEL_BAR || s_settings.edge_style != EDGE_TAB) return 0;
@@ -1517,16 +1524,14 @@ static void draw_rules(void) {
     if (style == LINES_RULER) fill(xd - arm + i, y0 + i, 1, 1, c, false);
     else if (style != LINES_SEGMENTED || k % 9 < 6) fill(xd - arm + i, y0 + i, 2, 1, c, false);
   }
-  // The divider (with the panel part of the bottom bar, bending out 45 degrees into the bar at
-  // the bottom).
-  const int foot = s_settings.weather_panel == PANEL_BAR ? PANEL_FOOT : 0;
-  for (int y = y0 + arm - 1; y <= yb; y++, k++) {
-    const int x = xd + (y > yb - foot ? y - (yb - foot) : 0), diag = x != xd;
+  // The divider (with the panel part of the bottom bar, down to the screen's bottom).
+  const int ye = panel_bar() ? PBL_DISPLAY_HEIGHT - 1 : yb;
+  for (int y = y0 + arm - 1; y <= ye; y++, k++) {
     if (style == LINES_RULER) {
-      fill(x, y, 1, 1, c, false);
-      if (!diag && (y - y0) % 8 == 0) fill(xd + 1, y, 2, 1, c, false);
+      fill(xd, y, 1, 1, c, false);
+      if ((y - y0) % 8 == 0) fill(xd + 1, y, 2, 1, c, false);
     } else if (style != LINES_SEGMENTED || k % 9 < 6) {
-      fill(x, y, 2, 1, c, false);
+      fill(xd, y, 2, 1, c, false);
     }
   }
 }
@@ -1713,12 +1718,12 @@ static void draw_weather_box(void) {
 // the Center tab edge's raised middle.
 #define LCD_DOTS_DENSITY 4
 static void draw_lcd_dots(void) {
-  const bool tab = s_settings.edge_style == EDGE_TAB;
-  for (int y = LCD_Y - 3; y < LCD_Y + LCD_H + 3; y++) {
+  const bool tab = s_settings.edge_style == EDGE_TAB && !panel_bar(), bar = panel_bar();
+  for (int y = LCD_Y - 3; y < PBL_DISPLAY_HEIGHT; y++) {
     const bool in_lcd = y >= LCD_Y && y < LCD_Y + LCD_H;
-    if (!in_lcd && !tab) continue;
+    if (!in_lcd && !(bar && y >= LCD_Y) && !(tab && y < LCD_Y + LCD_H + 3)) continue;
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
-    const int x0 = in_lcd ? LCD_X : 68, x1 = in_lcd ? LCD_X + LCD_W : LCD_W - 68;
+    const int x0 = in_lcd ? LCD_X : bar ? BAR_COL_X : 68, x1 = in_lcd || bar ? LCD_X + LCD_W : LCD_W - 68;
     for (int x = x0; x < x1; x++) {
       if (row.data[x] == s_lcd.argb && BAYER4[y & 3][x & 3] < LCD_DOTS_DENSITY) row.data[x] = s_ghost.argb;
     }
@@ -1743,6 +1748,7 @@ static void draw_bezel_dots(void) {
     const bool corners = y < LCD_Y + LCD_H;  // in the LCD: only its cut corners (5 px at each end)
     for (int x = row.min_x; x <= row.max_x; x++) {
       if (corners && (s_settings.edge_style != EDGE_NOTCHED || (x > LCD_X + 4 && x < LCD_X + LCD_W - 5))) continue;
+      if (panel_bar() && x >= BAR_COL_X) break;  // (the LCD there)
       if (row.data[x] == s_col[COL_CASE].argb && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY) row.data[x] = dot.argb;
     }
   }
@@ -1756,16 +1762,17 @@ static void draw_weather_panel(void) {
   if (s_settings.weather_panel == PANEL_PLAIN) return;
   if (s_settings.weather_panel == PANEL_BAR) {
     const GColor c = s_col[COL_CASE], dot = bezel_dot_color();
-    for (int y = ROW3_LINE_Y; y < LCD_Y + LCD_H + 5; y++) {  // (down through the edge)
+    for (int y = ROW3_LINE_Y; y < PBL_DISPLAY_HEIGHT; y++) {  // (down through the bar)
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
       const int i = y - ROW3_LINE_Y;
-      // (below the LCD, the window edge starts where the chamfer's line ends)
-      const int yb = LCD_Y + LCD_H - 1, foot = y > yb - PANEL_FOOT ? (y > yb ? PANEL_FOOT + 2 : y - (yb - PANEL_FOOT)) : 0;
-      const int it = i - panel_tab_dip(7), x0 = it <= 4 ? 7 - it : LCD_X, x1 = (i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X) + foot;
+      const int it = i - panel_tab_dip(7), x0 = it <= 4 ? 7 - it : LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
       for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
         if (i < panel_tab_dip(x)) continue;  // above the line (lower in the tab)
         row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
       }
+      // Right of the divider, the LCD, over the window's bottom edge and the bar.
+      if (y >= LCD_Y + LCD_H - 5)
+        for (int x = BAR_COL_X; x < LCD_X + LCD_W; x++) row.data[x] = s_lcd.argb;
     }
     return;
   }
@@ -1801,12 +1808,11 @@ static void panel_px(int x, int y, GColor c) {
   if (v == s_col[COL_CASE].argb || v == bezel_dot_color().argb) row.data[x] = c.argb;
 }
 // With the panel part of the bottom bar, a bevel: a highlight (a level lighter) just inside its lit
-// edges (the tip, the top line and the arm), and a shade (a level darker) just inside the divider
-// and its foot.
+// edges (the tip, the top line and the arm), and a shade (a level darker) just inside the divider.
 static void draw_panel_bevel(void) {
   if (s_settings.weather_panel != PANEL_BAR) return;
   const GColor cc = s_col[COL_CASE], hl = shift_level(cc, 1), sh = shift_level(cc, -1);
-  const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12, yb = LCD_Y + LCD_H - 1;
+  const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12;
   const int yt = y0 + panel_tab_dip(7);
   for (int i = 2; i <= 4; i++) panel_px(8 - i, yt + i, hl);
   for (int x = 7; x < xd - arm; x++) {
@@ -1814,10 +1820,7 @@ static void draw_panel_bevel(void) {
     panel_px(x, y0 + d + 2, hl);
   }
   for (int i = 2; i < arm; i++) panel_px(xd - arm + i - 1, y0 + i, hl);
-  for (int y = y0 + arm; y <= yb + 2; y++) {
-    const int x = xd + (y > yb - PANEL_FOOT ? y - (yb - PANEL_FOOT) : 0);
-    panel_px(x - 1, y, sh);
-  }
+  for (int y = y0 + arm; y < PBL_DISPLAY_HEIGHT; y++) panel_px(xd - 1, y, sh);
 }
 
 // Everything on the white LCD panel, drawn straight into the framebuffer.
@@ -1880,14 +1883,15 @@ static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
 static bool draw_rain_pill(GContext *ctx) {
   static const char *const DROP[] = { "...#...", "..###..", ".#####.", ".#####.", "#######", "#######", "#######",
                                       ".#####.", "..###.." };
-  if (!s_settings.show_rain || s_weather.rain <= 1 || !weather_valid()) return false;
+  if (!rain_shown()) return false;
   char text[6];
   snprintf(text, sizeof(text), "%d%%", s_weather.rain - 1);
   enum { DROP_W = 7, PAD = 5, GAP = 3, H = 17, R = 5 };
   const int tw = bezel_text_width(BG_SMALL, text), w = PAD + DROP_W + GAP + tw + PAD;
   // In the middle of the bezel (below the Center tab edge's raised middle).
-  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
-  const int x = (PBL_DISPLAY_WIDTH - w) / 2, y = top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
+  // (With no bottom bar, at the bottom of the panel, centred on it.)
+  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB && !panel_bar() ? 3 : 0);
+  const int x = panel_bar() ? (LCD_X + ROW3_DIV_X - w) / 2 : (PBL_DISPLAY_WIDTH - w) / 2, y = top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
   // Its text as on a lit indicator pill: black, except in a pill darker than dark gray, where it is
   // the case's colour, or white on a dark case.
   const GColor pill = s_col[COL_LABEL], bg = s_col[COL_CASE];
@@ -1906,17 +1910,20 @@ static bool draw_rain_pill(GContext *ctx) {
   return true;
 }
 
+static int battery_top(void);
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
 static void draw_bottom_bezel(GContext *ctx) {
   static const char *const HEART[] = {
     "..###...###..", ".#####.#####.", "#############", "#############", "#############",
     ".###########.", "..#########..", "...#######...", "....#####....", ".....###.....", "......#......",
   };
-  draw_icon(ctx, 12, BOTTOM_CAP_Y + 1, HEART, ARRAY_LENGTH(HEART), s_col[COL_BADGE]);
-  char hr_text[12];
-  if (s_hr > 0) snprintf(hr_text, sizeof(hr_text), "%d", s_hr);
-  else snprintf(hr_text, sizeof(hr_text), "--");
-  draw_bezel_text(ctx, BAR_BOTTOM, BG_NORMAL, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
+  if (!panel_bar()) {  // (with no bottom bar, no heart rate)
+    draw_icon(ctx, 12, BOTTOM_CAP_Y + 1, HEART, ARRAY_LENGTH(HEART), s_col[COL_BADGE]);
+    char hr_text[12];
+    if (s_hr > 0) snprintf(hr_text, sizeof(hr_text), "%d", s_hr);
+    else snprintf(hr_text, sizeof(hr_text), "--");
+    draw_bezel_text(ctx, BAR_BOTTOM, BG_NORMAL, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
+  }
   // While rain is possible in the next hour, the chance of rain in the middle.
   draw_rain_pill(ctx);
   // Bluetooth on the right, as far in as the heart on the left (lit while the phone is connected,
@@ -1924,20 +1931,30 @@ static void draw_bottom_bezel(GContext *ctx) {
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
-  const GColor bt = s_connected ? s_col[COL_BT] : mix_color(s_col[COL_BT], s_col[COL_CASE], 1);
-  const int bt_x = PBL_DISPLAY_WIDTH - 12 - 9, mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
-  draw_icon(ctx, bt_x, mid - (int)ARRAY_LENGTH(BT) / 2, BT, ARRAY_LENGTH(BT), bt);
-  if (!is_24h() && s_now.tm_hour >= 12) {
-    const GColor pm = s_col[COL_PM];
+  // With no bottom bar, they're on the LCD right of the panel instead (in the battery's ink where
+  // their own colour is the LCD's): Bluetooth left of the % over the battery, the PM pill centred
+  // under it, its letters in the LCD's colour.
+  const bool lcd = panel_bar();
+  const GColor under = lcd ? s_lcd : s_col[COL_CASE];
+  GColor bt_c = s_col[COL_BT], pm = s_col[COL_PM];
+  if (lcd && bt_c.argb == s_lcd.argb) bt_c = s_col[COL_DATE];
+  if (lcd && pm.argb == s_lcd.argb) pm = s_col[COL_DATE];
+  const bool show_pm = !is_24h() && s_now.tm_hour >= 12;
+  const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
+  const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
+  const int pct_mid = battery_top() - 7 - cap + cap / 2;  // (the % sign's middle row)
+  const int bt_x = lcd ? BAR_COL_X + 4 : PBL_DISPLAY_WIDTH - 12 - 9, bt_mid = lcd ? pct_mid : mid;
+  const GColor bt = s_connected ? bt_c : mix_color(bt_c, under, 1);
+  draw_icon(ctx, bt_x, bt_mid - (int)ARRAY_LENGTH(BT) / 2, BT, ARRAY_LENGTH(BT), bt);
+  if (show_pm) {
     // A pill filled in PM's colour, the letters in the case's, a little before BT.
-    const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL];
-    const int w = pw + 8, h = cap + 6, x = bt_x - 7 - w, y = mid - h / 2;
+    const int w = pill_w, h = cap + 6, x = lcd ? (BAR_COL_X + LCD_X + LCD_W - w) / 2 : bt_x - 7 - w, y = mid - h / 2;
     if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
     for (int yy = y; yy < y + h; yy++) {
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
       for (int xx = x; xx < x + w; xx++) if (in_round_rect(xx, yy, x, y, w, h, 3)) row.data[xx] = pm.argb;
     }
-    bezel_draw_text_on(BG_SMALL, "PM", x + 4, mid - cap / 2, s_col[COL_CASE], pm, DENSITY_FULL);
+    bezel_draw_text_on(BG_SMALL, "PM", x + 4, y + 3, under, pm, DENSITY_FULL);
     graphics_release_frame_buffer(ctx, s_fb);
     s_fb = NULL;
   }
@@ -1966,6 +1983,12 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
+// The battery digits' top (level with the low / high / feels-like).
+static int battery_top(void) {
+  const int h = font_active() ? font_height(FG_RANGE) : RANGE_DIGIT_H;
+  return row3_base(h) - h;
+}
+
 static void draw_battery(GContext *ctx) {
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
   // like theirs, with a small % over them, both right-aligned with the time.
@@ -1976,7 +1999,7 @@ static void draw_battery(GContext *ctx) {
   const bool font = font_active();
   const int w = RANGE_DIGIT_W, h = font ? font_height(FG_RANGE) : RANGE_DIGIT_H;
   const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
-  const int y = row3_base(h) - h;  // the digits' top, level with the low / high / feels-like
+  const int y = battery_top();
   const int pw = bezel_text_width(BG_SMALL, "%");
   // The time's right edge: its last digit box's, or in a font its glyphs' (a 0's, centred there).
   const int right = font ? TIME_RIGHT - TIME_W / 2 + font_text_width(FG_TIME, "0") / 2 : TIME_RIGHT;
