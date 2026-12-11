@@ -1469,8 +1469,8 @@ static void draw_brackets(int x0, int x1, int y0, int y1, int corners, int a, in
 // The lines between the time and the bottom row and between its two boxes, in
 // the chosen style.
 // With the weather panel part of the bottom bar and the Center tab edge, the tab moves from the
-// LCD's bottom edge to the panel's top: the LCD dips 3 px down into the panel around the middle of
-// its line, with 45-degree steps. How far it dips at column x.
+// LCD's bottom edge to the panel's top: the panel's line runs 3 px lower from the left edge to just
+// past its middle, then steps back up at 45 degrees. How far it dips at column x.
 // The weather panel's backgrounds (see draw_weather_panel).
 enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
 // With the panel part of the bottom bar, its right side meets the bar in a 45-degree chamfer this
@@ -1479,8 +1479,7 @@ enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_C
 #define PANEL_TAB_W 68
 static int panel_tab_dip(int x) {
   if (s_settings.weather_panel != PANEL_BAR || s_settings.edge_style != EDGE_TAB) return 0;
-  const int t0 = (LCD_X + ROW3_DIV_X - PANEL_TAB_W) / 2, t1 = t0 + PANEL_TAB_W;
-  const int d = x - t0 < t1 - 1 - x ? x - t0 : t1 - 1 - x;
+  const int d = (LCD_X + ROW3_DIV_X + PANEL_TAB_W) / 2 - 1 - x;
   return d < 0 ? 0 : d > 3 ? 3 : d;
 }
 
@@ -1500,9 +1499,10 @@ static void draw_rules(void) {
   // a longer one every 32 px, and beside the divider every 8).
   const int arm = 12, style = s_settings.line_style;
   int k = 0;  // the steps along the path, for the dashes
+  const int yt = y0 + panel_tab_dip(7);  // (lower with a panel's tab)
   for (int i = 4; i >= 0; i--, k++) {  // the tip, up to the line
-    if (style == LINES_RULER) fill(6 - i, y0 + i, 1, 1, c, false);
-    else if (style != LINES_SEGMENTED || k % 9 < 6) fill(6 - i, y0 + i, 2, 1, c, false);
+    if (style == LINES_RULER) fill(6 - i, yt + i, 1, 1, c, false);
+    else if (style != LINES_SEGMENTED || k % 9 < 6) fill(6 - i, yt + i, 2, 1, c, false);
   }
   for (int x = 7; x < xd - arm; x++, k++) {  // the line (stepping down around a panel's tab)
     const int y = y0 + panel_tab_dip(x), step = panel_tab_dip(x - 1) != panel_tab_dip(x);
@@ -1761,7 +1761,7 @@ static void draw_weather_panel(void) {
       const int i = y - ROW3_LINE_Y;
       // (below the LCD, the window edge starts where the chamfer's line ends)
       const int yb = LCD_Y + LCD_H - 1, foot = y > yb - PANEL_FOOT ? (y > yb ? PANEL_FOOT + 2 : y - (yb - PANEL_FOOT)) : 0;
-      const int x0 = i <= 4 ? 7 - i : LCD_X, x1 = (i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X) + foot;
+      const int it = i - panel_tab_dip(7), x0 = it <= 4 ? 7 - it : LCD_X, x1 = (i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X) + foot;
       for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
         if (i < panel_tab_dip(x)) continue;  // above the line (lower in the tab)
         row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
