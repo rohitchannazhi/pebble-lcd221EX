@@ -2025,15 +2025,18 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
-// The battery digits' top (level with the low / high / feels-like).
-static int battery_top(void) {
-  const int h = font_active() ? font_height(FG_RANGE) : RANGE_DIGIT_H;
-  return row3_base(h) - h;
+// The low / high / feels-like digits' height (as draw_temperature_range sizes them).
+static int range_digits_h(void) {
+  const bool valid = range_valid(), feels_valid = weather_valid() && s_weather.has_feels;
+  const int lo = s_weather.temp_min, hi = s_weather.temp_max, feels = s_weather.feels;
+  if (font_active()) return font_height(range_group(lo, hi, feels, valid, feels_valid));
+  return range_digit_h(range_digit_w(lo, hi, feels, valid, feels_valid));
 }
 
 static void draw_battery(GContext *ctx) {
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
-  // like theirs, with a small % over them, both right-aligned with the time.
+  // like theirs, standing on the same line as theirs, with a small % over them, both ending where
+  // the time's ink does (measured by the ink, not the glyph boxes).
   const GColor ink = s_col[COL_DATE];
   const int pct = s_battery.charge_percent;
   char text[6];
@@ -2041,28 +2044,21 @@ static void draw_battery(GContext *ctx) {
   const bool font = font_active();
   const int w = RANGE_DIGIT_W, h = font ? font_height(FG_RANGE) : RANGE_DIGIT_H;
   const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
-  int y = battery_top();
-  const int pw = bezel_text_width(BG_SMALL, "%");
-  // The time's right edge: its last digit box's, or in a font its glyphs' (a 0's, centred there).
-  const int right = font ? TIME_RIGHT - TIME_W / 2 + font_text_width(FG_TIME, "0") / 2 : TIME_RIGHT;
-  int x = right - tw, pct_right = right;  // where the digits start; the % sign's right edge
-  if (panel_bar()) {
-    // With no bottom bar, the % and the digits (by their ink) centred in the LCD right of the
-    // panel, the % right-aligned with the digits' ink. (Kept clear of the divider, up to the
-    // screen's edge: 100 can be about as wide as the space.)
-    int il = 0, ir = tw;
-    if (font) font_ink_extent(FG_RANGE, text, &il, &ir);
-    const int bw = ir - il > pw ? ir - il : pw, cap = BEZEL_CAP[BG_SMALL];
-    pct_right = (BAR_COL_X + LCD_X + LCD_W + bw) / 2;
-    if (pct_right - bw < BAR_COL_X + 1) pct_right = BAR_COL_X + 1 + bw;
-    if (pct_right > LCD_X + LCD_W) pct_right = LCD_X + LCD_W;
-    x = pct_right - ir;
-    y = (ROW3_LINE_Y + PBL_DISPLAY_HEIGHT - (cap + 7 + h)) / 2 + cap + 7;
+  // The time's right ink edge (exclusive): its last digit box's, or in a font a 0 centred there.
+  int right = TIME_RIGHT;
+  if (font) {
+    const uint8_t *e = font_glyph(FG_TIME, '0');
+    if (e) right = TIME_RIGHT - TIME_W / 2 - e[1] / 2 + e[1];
   }
+  int il = 0, ir = tw;  // the digits' ink, from where they're drawn
+  if (font) font_ink_extent(FG_RANGE, text, &il, &ir);
+  const int x = right - ir, base = row3_base(range_digits_h());  // (the range digits' bottom line)
+  const uint8_t *pe = find_glyph(s_bezel_font, BG_SMALL, '%');
+  const int pct_ink = pe ? (int8_t)pe[3] + pe[1] : bezel_text_width(BG_SMALL, "%");
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  if (font) font_draw_text(FG_RANGE, text, x, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
-  else draw_number(x, y, w, h, text, ink);
-  bezel_draw_text_on(BG_SMALL, "%", pct_right - pw, y - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
+  if (font) font_draw_text(FG_RANGE, text, x, 0, base, ALIGN_LEFT, ink, DENSITY_FULL);
+  else draw_number(x, base - h, w, h, text, ink);
+  bezel_draw_text_on(BG_SMALL, "%", right - pct_ink, base - h - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
