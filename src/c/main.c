@@ -1759,11 +1759,11 @@ static void draw_weather_panel(void) {
     for (int y = ROW3_LINE_Y - 3; y < LCD_Y + LCD_H + 5; y++) {  // (down through the edge and a Center tab)
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
       const int i = y - ROW3_LINE_Y;
-      const int yb = LCD_Y + LCD_H - 1, foot = y > yb - PANEL_FOOT ? (y > yb ? PANEL_FOOT : y - (yb - PANEL_FOOT)) : 0;
+      // (below the LCD, the window edge starts where the chamfer's line ends)
+      const int yb = LCD_Y + LCD_H - 1, foot = y > yb - PANEL_FOOT ? (y > yb ? PANEL_FOOT + 2 : y - (yb - PANEL_FOOT)) : 0;
       const int x0 = i <= 4 ? 7 - i : LCD_X, x1 = (i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X) + foot;
       for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
         if (i < 0 && -i > panel_tab_rise(x)) continue;  // above the line, but for the tab
-        if (y > yb && x >= ROW3_DIV_X) continue;  // (the window edge beyond the divider stays)
         row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
       }
     }
