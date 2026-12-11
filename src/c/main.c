@@ -1473,6 +1473,9 @@ static void draw_brackets(int x0, int x1, int y0, int y1, int corners, int a, in
 // line, with 45-degree steps. How far it rises at column x.
 // The weather panel's backgrounds (see draw_weather_panel).
 enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
+// With the panel part of the bottom bar, its right side meets the bar in a 45-degree chamfer this
+// big, instead of a square corner.
+#define PANEL_FOOT 7
 #define PANEL_TAB_W 68
 static int panel_tab_rise(int x) {
   if (s_settings.weather_panel != PANEL_BAR || s_settings.edge_style != EDGE_TAB) return 0;
@@ -1514,12 +1517,16 @@ static void draw_rules(void) {
     if (style == LINES_RULER) fill(xd - arm + i, y0 + i, 1, 1, c, false);
     else if (style != LINES_SEGMENTED || k % 9 < 6) fill(xd - arm + i, y0 + i, 2, 1, c, false);
   }
-  for (int y = y0 + arm - 1; y <= yb; y++, k++) {  // the divider
+  // The divider (with the panel part of the bottom bar, bending out 45 degrees into the bar at
+  // the bottom).
+  const int foot = s_settings.weather_panel == PANEL_BAR ? PANEL_FOOT : 0;
+  for (int y = y0 + arm - 1; y <= yb; y++, k++) {
+    const int x = xd + (y > yb - foot ? y - (yb - foot) : 0), diag = x != xd;
     if (style == LINES_RULER) {
-      fill(xd, y, 1, 1, c, false);
-      if ((y - y0) % 8 == 0) fill(xd + 1, y, 2, 1, c, false);
+      fill(x, y, 1, 1, c, false);
+      if (!diag && (y - y0) % 8 == 0) fill(xd + 1, y, 2, 1, c, false);
     } else if (style != LINES_SEGMENTED || k % 9 < 6) {
-      fill(xd, y, 2, 1, c, false);
+      fill(x, y, 2, 1, c, false);
     }
   }
 }
@@ -1752,9 +1759,11 @@ static void draw_weather_panel(void) {
     for (int y = ROW3_LINE_Y - 3; y < LCD_Y + LCD_H + 5; y++) {  // (down through the edge and a Center tab)
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
       const int i = y - ROW3_LINE_Y;
-      const int x0 = i <= 4 ? 7 - i : LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
+      const int yb = LCD_Y + LCD_H - 1, foot = y > yb - PANEL_FOOT ? (y > yb ? PANEL_FOOT : y - (yb - PANEL_FOOT)) : 0;
+      const int x0 = i <= 4 ? 7 - i : LCD_X, x1 = (i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X) + foot;
       for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
         if (i < 0 && -i > panel_tab_rise(x)) continue;  // above the line, but for the tab
+        if (y > yb && x >= ROW3_DIV_X) continue;  // (the window edge beyond the divider stays)
         row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
       }
     }
