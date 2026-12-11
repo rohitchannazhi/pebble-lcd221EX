@@ -1064,14 +1064,16 @@ static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   char text[12];
   steps_text(text, sizeof(text));
-  bezel_draw_text_up(BG_SMALL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
+  // (With no bottom bar, 2 px further in: centred over the status row's heart.)
+  const int sx = NO_BAR ? 2 : 0;
+  bezel_draw_text_up(BG_SMALL, text, 2 + sx, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
   const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
   // (With no bottom bar, below the status row.)
   const int top = NO_BAR ? STATUS_MID + 10 : BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
-  fill(3, top, 3, h - lit, s_ghost, true);
-  fill(3, bottom - lit, 3, lit, ink, false);
-  for (int k = 0; k <= 10; k++) fill(7, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
+  fill(3 + sx, top, 3, h - lit, s_ghost, true);
+  fill(3 + sx, bottom - lit, 3, lit, ink, false);
+  for (int k = 0; k <= 10; k++) fill(7 + sx, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
 }
 
 static void draw_time(void) {
