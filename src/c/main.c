@@ -703,6 +703,20 @@ static void font_draw_text(FontGroup g, const char *text, int x, int w, int base
   }
 }
 
+// The columns a text's ink reaches, from where font_draw_text starts it: [*l, *r).
+static void font_ink_extent(FontGroup g, const char *text, int *l, int *r) {
+  int x = 0;
+  *l = 1 << 14, *r = -(1 << 14);
+  for (const char *p = text; *p; p++) {
+    const uint8_t *e = font_glyph(g, *p);
+    if (!e) continue;
+    if (x + (int8_t)e[3] < *l) *l = x + (int8_t)e[3];
+    if (x + (int8_t)e[3] + e[1] > *r) *r = x + (int8_t)e[3] + e[1];
+    x += e[2];
+  }
+  if (*l > *r) *l = *r = 0;
+}
+
 // One glyph whose ink is centred on cx (the time's digits, each in its own box).
 static void font_draw_centered(FontGroup g, char ch, int cx, int baseline, GColor ink) {
   const uint8_t *e = font_glyph(g, ch);
@@ -2027,14 +2041,28 @@ static void draw_battery(GContext *ctx) {
   const bool font = font_active();
   const int w = RANGE_DIGIT_W, h = font ? font_height(FG_RANGE) : RANGE_DIGIT_H;
   const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
-  const int y = battery_top();
+  int y = battery_top();
   const int pw = bezel_text_width(BG_SMALL, "%");
   // The time's right edge: its last digit box's, or in a font its glyphs' (a 0's, centred there).
   const int right = font ? TIME_RIGHT - TIME_W / 2 + font_text_width(FG_TIME, "0") / 2 : TIME_RIGHT;
+  int x = right - tw, pct_right = right;  // where the digits start; the % sign's right edge
+  if (panel_bar()) {
+    // With no bottom bar, the % and the digits (by their ink) centred in the LCD right of the
+    // panel, the % right-aligned with the digits' ink. (Kept clear of the divider, up to the
+    // screen's edge: 100 can be about as wide as the space.)
+    int il = 0, ir = tw;
+    if (font) font_ink_extent(FG_RANGE, text, &il, &ir);
+    const int bw = ir - il > pw ? ir - il : pw, cap = BEZEL_CAP[BG_SMALL];
+    pct_right = (BAR_COL_X + LCD_X + LCD_W + bw) / 2;
+    if (pct_right - bw < BAR_COL_X + 1) pct_right = BAR_COL_X + 1 + bw;
+    if (pct_right > LCD_X + LCD_W) pct_right = LCD_X + LCD_W;
+    x = pct_right - ir;
+    y = (ROW3_LINE_Y + PBL_DISPLAY_HEIGHT - (cap + 7 + h)) / 2 + cap + 7;
+  }
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  if (font) font_draw_text(FG_RANGE, text, right - tw, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
-  else draw_number(right - tw, y, w, h, text, ink);
-  bezel_draw_text_on(BG_SMALL, "%", right - pw, y - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
+  if (font) font_draw_text(FG_RANGE, text, x, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
+  else draw_number(x, y, w, h, text, ink);
+  bezel_draw_text_on(BG_SMALL, "%", pct_right - pw, y - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
