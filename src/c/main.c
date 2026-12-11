@@ -2236,27 +2236,27 @@ static void draw_indicators(GContext *ctx) {
     const int y = font_active() ? TIME_Y + (TIME_H + font_height(FG_TIME)) / 2 + 2 : TIME_Y + TIME_H - LABEL_H;
     if (pm.on || s_settings.ghosts) draw_indicator_label(ctx, &pm, GRect(STEPS_W + 2, y, 24, LABEL_H), ALIGN_LEFT);
   }
-  // Right of the low / high / feels-like, under the time: the watch's battery, an upright battery
-  // of five segments lit from the bottom (one per 20%, unlit ones faint), and the level under it.
+  // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
+  // like theirs, with a small battery filled to the level over them.
   const GColor ink = s_col[COL_DATE];
-  const int pct = s_battery.charge_percent, bw = 14, bh = 26, lit = (pct + 19) / 20;
+  const int pct = s_battery.charge_percent, cx = (ROW3_DIV_X + 2 + LCD_W) / 2;
   char text[6];
   snprintf(text, sizeof(text), "%d", pct);
-  const int tw = bezel_text_width(BG_SMALL, text), total = 2 + bh + 4 + BEZEL_CAP[BG_SMALL];
-  const int cx = (ROW3_DIV_X + 2 + LCD_W) / 2, x = cx - bw / 2;
-  const int y = (ROW3_LINE_Y + LCD_Y + LCD_H - total) / 2 + 2;  // the body's top (the nub above it)
+  const bool font = font_active();
+  const int w = RANGE_DIGIT_W, h = font ? font_height(FG_RANGE) : RANGE_DIGIT_H;
+  const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
+  const int y = row3_base(h) - h;  // the digits' top, level with the low / high / feels-like
+  enum { BW = 15, BH = 8 };
+  const int bx = cx - BW / 2, by = y - BH - 4;
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  fill(cx - 3, y - 2, 6, 2, ink, false);  // the nub
-  fill(x, y, bw, 2, ink, false);
-  fill(x, y + bh - 2, bw, 2, ink, false);
-  fill(x, y, 2, bh, ink, false);
-  fill(x + bw - 2, y, 2, bh, ink, false);
-  for (int k = 0; k < 5; k++) {  // k = 0 at the bottom
-    const int sy = y + bh - 4 - 4 * (k + 1) + 1;
-    if (k < lit) fill(x + 4, sy, bw - 8, 3, ink, false);
-    else if (s_settings.ghosts) fill(x + 4, sy, bw - 8, 3, s_ghost, true);
-  }
-  bezel_draw_text_on(BG_SMALL, text, cx - tw / 2, y + bh + 4, ink, s_lcd, DENSITY_FULL);
+  if (font) font_draw_text(FG_RANGE, text, cx - tw / 2, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
+  else draw_number(cx - tw / 2, y, w, h, text, ink);
+  fill(bx, by, BW - 2, 1, ink, false);
+  fill(bx, by + BH - 1, BW - 2, 1, ink, false);
+  fill(bx, by, 1, BH, ink, false);
+  fill(bx + BW - 3, by, 1, BH, ink, false);
+  fill(bx + BW - 2, by + 2, 2, BH - 4, ink, false);  // the nub
+  fill(bx + 2, by + 2, (BW - 7) * pct / 100 + (pct > 0), BH - 4, ink, false);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
