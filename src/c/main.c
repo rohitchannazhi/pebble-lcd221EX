@@ -907,7 +907,7 @@ _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, n
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y (144 + (NO_BAR ? BAR_GAIN : 0))
 // The status row's middle (with no bottom bar).
-#define STATUS_MID ((BOX_TOP + WX_H + TIME_Y) / 2)
+#define STATUS_MID (BOX_TOP + WX_H + 12)  // (6 px under the weekday row)
 #define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
