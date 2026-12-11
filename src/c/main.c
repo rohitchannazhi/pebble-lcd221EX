@@ -1641,12 +1641,12 @@ static void draw_rules(void) {
   const int y0 = ROW3_LINE_Y, yb = LCD_Y + LCD_H - 1, xd = ROW3_DIV_X;
   switch (s_settings.line_style) {
     case LINES_SEGMENTED:  // dashes, like an instrument display
-      for (int x = 2; x < LCD_W - 2; x += 9) fill(x, y0, x + 6 > LCD_W - 2 ? LCD_W - 2 - x : 6, 2, c, false);
+      for (int x = 2; x < xd; x += 9) fill(x, y0, x + 6 > xd ? xd - x : 6, 2, c, false);
       for (int y = y0 + 4; y <= yb; y += 7) fill(xd, y, 2, y + 4 > yb + 1 ? yb + 1 - y : 4, c, false);
       break;
     case LINES_RULER:  // a hairline with ruler ticks, a longer one every 32 px
-      fill(LCD_X, y0, LCD_W, 1, c, false);
-      for (int x = 4; x < LCD_W; x += 8) fill(x, y0 + 1, 1, x % 32 == 4 ? 3 : 1, c, false);
+      fill(LCD_X, y0, xd - LCD_X, 1, c, false);
+      for (int x = 4; x < xd; x += 8) fill(x, y0 + 1, 1, x % 32 == 4 ? 3 : 1, c, false);
       fill(xd, y0, 1, yb - y0 + 1, c, false);
       for (int y = y0 + 8; y < yb; y += 8) fill(xd + 1, y, 2, 1, c, false);
       break;
@@ -1656,27 +1656,18 @@ static void draw_rules(void) {
       const int outer_bottom = s_settings.edge_style == EDGE_MATCH ? 0 : CORNER_BL | CORNER_BR;
       draw_brackets(2, xd - 3, y0 + 1, yb - 1, (CORNER_TL | CORNER_TR | CORNER_BR) | (outer_bottom & CORNER_BL),
                     10, 2, c);
-      draw_brackets(xd + 4, LCD_W - 3, y0 + 1, yb - 1, (CORNER_TL | CORNER_TR | CORNER_BL) | (outer_bottom & CORNER_BR),
-                    10, 2, c);
       break;
     }
     case LINES_HUD: {  // the line splits into two 45-degree arms that meet the divider, with angled tips
       const int arm = 12;
       fill(6, y0, xd - arm - 6 + 1, 2, c, false);
-      fill(xd + arm, y0, LCD_W - 7 - (xd + arm) + 1, 2, c, false);
-      for (int i = 0; i < arm; i++) {
-        fill(xd - arm + i, y0 + i, 2, 1, c, false);
-        fill(xd + arm - i, y0 + i, 2, 1, c, false);
-      }
+      for (int i = 0; i < arm; i++) fill(xd - arm + i, y0 + i, 2, 1, c, false);
       fill(xd, y0 + arm - 1, 2, yb - y0 - arm + 2, c, false);
-      for (int i = 0; i <= 4; i++) {
-        fill(6 - i, y0 + i, 2, 1, c, false);
-        fill(LCD_W - 7 + i, y0 + i, 2, 1, c, false);
-      }
+      for (int i = 0; i <= 4; i++) fill(6 - i, y0 + i, 2, 1, c, false);
       break;
     }
     default:
-      fill(LCD_X, y0, LCD_W, 2, c, false);
+      fill(LCD_X, y0, xd + 2 - LCD_X, 2, c, false);
       fill(xd, y0, 2, yb - y0 + 1, c, false);
   }
 }
@@ -2016,19 +2007,18 @@ static void draw_bottom_bezel(GContext *ctx) {
   const BezelGroup g = bezel_fits(BG_NORMAL, s_settings.bezel_label, 120) ? BG_NORMAL : BG_SMALL;
   draw_bezel_text(ctx, BAR_BOTTOM, g, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
   // The label, or while rain is possible in the next hour the chance of rain in its place.
-  int label_left = draw_rain_pill(ctx) ? 190 - 46 : 0;
-  if (!label_left) {
+  if (!draw_rain_pill(ctx)) {
     draw_bezel_text(ctx, BAR_BOTTOM, g, s_settings.bezel_label, 70, 120, GTextAlignmentRight, s_col[COL_LABEL]);
-    label_left = 190 - bezel_width(g, s_settings.bezel_label, 120);
   }
-  // Bluetooth in the middle, between the heart rate and the label: lit while the phone is
-  // connected, faint when not.
+  // Bluetooth in the middle of the bezel (below the Center tab edge's raised middle): lit while
+  // the phone is connected, faint when not.
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
-  const int left = 30 + bezel_width(g, hr_text, 40);
   const GColor bt = s_connected ? s_col[COL_HEART] : mix_color(s_col[COL_HEART], s_col[COL_CASE], 1);
-  draw_icon(ctx, (left + label_left - 9) / 2, BOTTOM_CAP_Y, BT, ARRAY_LENGTH(BT), bt);
+  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
+  draw_icon(ctx, (PBL_DISPLAY_WIDTH - 9) / 2, top + (PBL_DISPLAY_HEIGHT - top - (int)ARRAY_LENGTH(BT)) / 2, BT,
+            ARRAY_LENGTH(BT), bt);
 }
 
 #define INDICATORS 2  // BT and (in 12-hour time) PM
@@ -2246,22 +2236,27 @@ static void draw_indicators(GContext *ctx) {
     const int y = font_active() ? TIME_Y + (TIME_H + font_height(FG_TIME)) / 2 + 2 : TIME_Y + TIME_H - LABEL_H;
     if (pm.on || s_settings.ghosts) draw_indicator_label(ctx, &pm, GRect(STEPS_W + 2, y, 24, LABEL_H), ALIGN_LEFT);
   }
-  // The bottom row's right box: the watch's battery, a battery outline filled to the level, and
-  // the percentage under it.
+  // Right of the low / high / feels-like, under the time: the watch's battery, an upright battery
+  // of five segments lit from the bottom (one per 20%, unlit ones faint), and the level under it.
   const GColor ink = s_col[COL_DATE];
-  const int pct = s_battery.charge_percent, bw = 26, bh = 14;
+  const int pct = s_battery.charge_percent, bw = 14, bh = 26, lit = (pct + 19) / 20;
   char text[6];
-  snprintf(text, sizeof(text), "%d%%", pct);
-  const int tw = bezel_text_width(BG_SMALL, text), total = bh + 5 + BEZEL_CAP[BG_SMALL];
-  const int x = IND_X0 + (IND_W - bw - 2) / 2, y = IND_Y0 + (IND_H - total) / 2;
+  snprintf(text, sizeof(text), "%d", pct);
+  const int tw = bezel_text_width(BG_SMALL, text), total = 2 + bh + 4 + BEZEL_CAP[BG_SMALL];
+  const int cx = (ROW3_DIV_X + 2 + LCD_W) / 2, x = cx - bw / 2;
+  const int y = (ROW3_LINE_Y + LCD_Y + LCD_H - total) / 2 + 2;  // the body's top (the nub above it)
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
+  fill(cx - 3, y - 2, 6, 2, ink, false);  // the nub
   fill(x, y, bw, 2, ink, false);
   fill(x, y + bh - 2, bw, 2, ink, false);
   fill(x, y, 2, bh, ink, false);
   fill(x + bw - 2, y, 2, bh, ink, false);
-  fill(x + bw, y + 4, 2, bh - 8, ink, false);  // the nub
-  fill(x + 3, y + 3, (bw - 6) * pct / 100, bh - 6, ink, false);
-  bezel_draw_text_on(BG_SMALL, text, IND_X0 + (IND_W - tw) / 2, y + bh + 5, ink, s_lcd, DENSITY_FULL);
+  for (int k = 0; k < 5; k++) {  // k = 0 at the bottom
+    const int sy = y + bh - 4 - 4 * (k + 1) + 1;
+    if (k < lit) fill(x + 4, sy, bw - 8, 3, ink, false);
+    else if (s_settings.ghosts) fill(x + 4, sy, bw - 8, 3, s_ghost, true);
+  }
+  bezel_draw_text_on(BG_SMALL, text, cx - tw / 2, y + bh + 4, ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
