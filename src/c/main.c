@@ -892,10 +892,11 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 #define TIME_H 74
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
 #define STEPS_W 15      // the steps column, left of the time
+#define TIME_RIGHT (STEPS_W + 140 + TIME_W)  // the time's right edge (its last digit box's)
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y 144
-#define ROW3_DIV_X 161  // vertical divider between the low / high / feels-like box and the indicators' box
+#define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
 // line up.
@@ -1069,7 +1070,7 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, STEPS_W + 140 };
+  static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, TIME_RIGHT - TIME_W };
   const int colon_x = STEPS_W + 85;
   enum { FONT_TIME_DX = 0 };
   // (PM is on the bottom bezel, beside BT.)
@@ -1207,11 +1208,11 @@ static const char DEGREE_BITS[] =
 #define RANGE_DIGIT_H 28  // (range_digit_h(RANGE_DIGIT_W))
 #define RANGE_DIGIT_W_MAX 18  // (38 px tall)
 #define RANGE_LOW_X 6     // the low's slot (each RANGE_SLOT_W wide, clear of corner brackets)
-#define RANGE_HIGH_X 57   // the high's
-#define RANGE_FEELS_X 108 // and the feels-like temperature's
-#define RANGE_DIV_X 54    // the dividers between them
-#define RANGE_DIV2_X 105
-#define RANGE_SLOT_W 45   // each one's width
+#define RANGE_HIGH_X 56   // the high's
+#define RANGE_FEELS_X 106 // and the feels-like temperature's
+#define RANGE_DIV_X 53    // the dividers between them
+#define RANGE_DIV2_X 103
+#define RANGE_SLOT_W 44   // each one's width
 enum { RANGE_LOW, RANGE_HIGH, RANGE_FEELS };
 // A filled vertical arrow, its tip up or down, centred on cx: `total` rows, of which `head` are the
 // head (widening to `head_w`) and the rest a `shaft` px wide shaft.
@@ -1824,9 +1825,9 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 
 static void draw_battery(GContext *ctx) {
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
-  // like theirs, with a small % over them.
+  // like theirs, with a small % over them, both right-aligned with the time.
   const GColor ink = s_col[COL_DATE];
-  const int pct = s_battery.charge_percent, cx = (ROW3_DIV_X + 2 + LCD_W) / 2;
+  const int pct = s_battery.charge_percent;
   char text[6];
   snprintf(text, sizeof(text), "%d", pct);
   const bool font = font_active();
@@ -1834,10 +1835,12 @@ static void draw_battery(GContext *ctx) {
   const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
   const int y = row3_base(h) - h;  // the digits' top, level with the low / high / feels-like
   const int pw = bezel_text_width(BG_SMALL, "%");
+  // The time's right edge: its last digit box's, or in a font its glyphs' (a 0's, centred there).
+  const int right = font ? TIME_RIGHT - TIME_W / 2 + font_text_width(FG_TIME, "0") / 2 : TIME_RIGHT;
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  if (font) font_draw_text(FG_RANGE, text, cx - tw / 2, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
-  else draw_number(cx - tw / 2, y, w, h, text, ink);
-  bezel_draw_text_on(BG_SMALL, "%", cx - pw / 2, y - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
+  if (font) font_draw_text(FG_RANGE, text, right - tw, 0, y + h, ALIGN_LEFT, ink, DENSITY_FULL);
+  else draw_number(right - tw, y, w, h, text, ink);
+  bezel_draw_text_on(BG_SMALL, "%", right - pw, y - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
