@@ -893,11 +893,11 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // 4px from the edge. (The original's PM marker, in the empty left part of that box, is an
 // indicator here.)
 // With the weather panel in the case colour there is no bottom bar: the rows below the weekday
-// move down by the bar's height (BAR_GAIN), the time by half of it, and the heart rate, the chance
-// of rain and PM go in a status row on the LCD between the time and the panel.
+// move down by the bar's height (BAR_GAIN), and the heart rate, the chance of rain, PM and
+// Bluetooth go in a status row on the LCD between the weekday's row and the time.
 #define NO_BAR (s_settings.weather_panel == 3)  // (PANEL_BAR)
 #define BAR_GAIN (BEZEL_H + 2)
-#define TIME_Y (56 + (NO_BAR ? BAR_GAIN / 2 : 0))
+#define TIME_Y (56 + (NO_BAR ? BAR_GAIN : 0))
 #define TIME_W 35
 #define TIME_H 74
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
@@ -907,7 +907,7 @@ _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, n
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y (144 + (NO_BAR ? BAR_GAIN : 0))
 // The status row's middle (with no bottom bar).
-#define STATUS_MID ((TIME_Y + TIME_H + ROW3_LINE_Y) / 2)
+#define STATUS_MID ((BOX_TOP + WX_H + TIME_Y) / 2)
 #define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
@@ -1066,7 +1066,8 @@ static void draw_steps(void) {
   steps_text(text, sizeof(text));
   bezel_draw_text_up(BG_SMALL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
   const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
-  const int top = BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
+  // (With no bottom bar, below the status row.)
+  const int top = NO_BAR ? STATUS_MID + 10 : BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
   fill(3, top, 3, h - lit, s_ghost, true);
   fill(3, bottom - lit, 3, lit, ink, false);
