@@ -1712,13 +1712,16 @@ static GColor bezel_dot_color(void) {
   return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2);
 }
 
-// The bottom bezel's dots, wherever its case colour shows (the LCD window edge stays as it is).
+// The bottom bezel's dots, wherever its case colour shows (the LCD window edge stays as it is),
+// including the LCD's bottom corners the Notched window edge cuts off.
 static void draw_bezel_dots(void) {
   if (!s_settings.bottom_dots) return;
   const GColor dot = bezel_dot_color();
-  for (int y = LCD_Y + LCD_H; y < PBL_DISPLAY_HEIGHT; y++) {
+  for (int y = LCD_Y + LCD_H - 4; y < PBL_DISPLAY_HEIGHT; y++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    const bool corners = y < LCD_Y + LCD_H;  // in the LCD: only its cut corners (5 px at each end)
     for (int x = row.min_x; x <= row.max_x; x++) {
+      if (corners && (s_settings.edge_style != EDGE_NOTCHED || (x > LCD_X + 4 && x < LCD_X + LCD_W - 5))) continue;
       if (row.data[x] == s_col[COL_CASE].argb && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY) row.data[x] = dot.argb;
     }
   }
