@@ -1199,6 +1199,7 @@ static void steps_text(char *text, size_t n) {
 #define STEPS_X 3
 int s_layout_variant;  // PREVIEW ONLY: 0, the step count in the top row; 1, above the scale; 2, on its side above it
 static int weekday_x(void) {
+  if (s_layout_variant == 3) return 3 + BEZEL_CAP[BG_NORMAL] + 5;  // after the count on its side
   if (s_layout_variant) return 6;
   char text[12];
   steps_text(text, sizeof(text));
@@ -1214,7 +1215,7 @@ static void draw_steps_scale(void) {
   char text[12];
   steps_text(text, sizeof(text));
   const int tw = bezel_text_width(BG_NORMAL, text);
-  const int top0 = s_layout_variant == 2 ? BOX_TOP + WX_H + 6 + tw + 6 : s_layout_variant ? TIME_Y + 2 : BOX_TOP + WX_H + 6;
+  const int top0 = s_layout_variant == 3 ? BOX_TOP + WX_H + 6 : s_layout_variant == 2 ? BOX_TOP + WX_H + 6 + tw + 6 : s_layout_variant ? TIME_Y + 2 : BOX_TOP + WX_H + 6;
   const int top = top0, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
   fill(3, top, 3, h - lit, s_ghost, true);
@@ -1222,6 +1223,10 @@ static void draw_steps_scale(void) {
   for (int k = 0; k <= 10; k++) fill(7, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
   if (s_layout_variant == 2) {  // on its side, reading up, over the scale
     bezel_draw_text_up(BG_NORMAL, text, 1, top - 6, ink);
+    return;
+  }
+  if (s_layout_variant == 3) {  // on its side, reading up, in the top row before the weekday
+    bezel_draw_text_up(BG_NORMAL, text, 2, BOX_TOP + (WX_H + tw) / 2, ink);
     return;
   }
   const int cap = s_layout_variant ? TIME_Y - 3 - BEZEL_CAP[BG_NORMAL]
