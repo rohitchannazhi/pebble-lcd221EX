@@ -2225,12 +2225,15 @@ static void draw_indicator_icons(GContext *ctx, const Indicator *ind) {
 
 // The indicators, in the chosen style: lit (ink) when active, faint otherwise.
 static void draw_indicators(GContext *ctx) {
-  // PM (12-hour time only): small, in the empty left part of the time's first digit box, as on
+  // P for PM (12-hour time only): small, in the empty left part of the time's first digit box, as on
   // the original.
   if (!is_24h()) {
-    const Indicator pm = { "PM", s_now.tm_hour >= 12, s_col[COL_PM] };
+    const Indicator pm = { "P", s_now.tm_hour >= 12, s_col[COL_PM] };
     // (under a font's digits; at the bottom with segments, beside a 12-hour 1's right-hand segments)
-    const int y = font_active() ? TIME_Y + (TIME_H + font_height(FG_TIME)) / 2 + 2 : TIME_Y + TIME_H - LABEL_H;
+    // (the dot-matrix 1 has a foot: at the top there)
+    const bool matrix = digit_style() == DIGITS_MATRIX || digit_style() == DIGITS_MATRIX_DOTTED;
+    const int y = font_active() ? TIME_Y + (TIME_H + font_height(FG_TIME)) / 2 + 2
+                : matrix ? TIME_Y + 1 : TIME_Y + TIME_H - LABEL_H;
     if (pm.on || s_settings.ghosts) draw_indicator_label(ctx, &pm, GRect(STEPS_W + 2, y, 24, LABEL_H), ALIGN_LEFT);
   }
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
