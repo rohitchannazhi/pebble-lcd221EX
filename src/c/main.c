@@ -1702,15 +1702,15 @@ enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_COUNT };
 #define PANEL_DOTS_DENSITY 4
 static void draw_weather_panel(void) {
   if (s_settings.weather_panel == PANEL_PLAIN) return;
+  // With the Center tab edge, the LCD reaches 3 rows further down in the middle: the panel too.
   const GColor c = s_col[COL_PANEL];
-  if (s_settings.weather_panel == PANEL_SHADED) {
-    fill(LCD_X, ROW3_LINE_Y, ROW3_DIV_X - LCD_X, LCD_Y + LCD_H - ROW3_LINE_Y, c, false);
-    return;
-  }
-  for (int y = ROW3_LINE_Y; y < LCD_Y + LCD_H; y++) {
+  const bool shaded = s_settings.weather_panel == PANEL_SHADED, tab = s_settings.edge_style == EDGE_TAB;
+  for (int y = ROW3_LINE_Y; y < LCD_Y + LCD_H + (tab ? 3 : 0); y++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    const bool below = y >= LCD_Y + LCD_H;  // in the tab: only its LCD part
     for (int x = LCD_X; x < ROW3_DIV_X; x++) {
-      if (BAYER4[y & 3][x & 3] < PANEL_DOTS_DENSITY) row.data[x] = c.argb;
+      if (below && row.data[x] != s_lcd.argb) continue;
+      if (shaded || BAYER4[y & 3][x & 3] < PANEL_DOTS_DENSITY) row.data[x] = c.argb;
     }
   }
 }
