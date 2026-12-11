@@ -108,6 +108,7 @@ typedef struct {
   uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
   uint16_t steps_goal;         // the steps scale's top (0 in older saves: STEPS_GOAL_DEFAULT)
+  uint8_t weather_panel;       // the low / high / feels-like box's background: PANEL_PLAIN, ...
 } Settings;
 
 typedef struct {
@@ -130,7 +131,8 @@ enum { WX_NONE = 0, WX_SUN, WX_MOON, WX_PARTLY, WX_PARTLY_NIGHT, WX_CLOUD, WX_RA
 // Every part of the face whose colour can be chosen on the settings page ("Custom colors").
 // The order is the order of color_key() and COLOR_DEFAULTS below.
 typedef enum {
-  COL_CASE, COL_TOP_LEFT, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // the case and the bottom bezel (COL_TOP_*: unused)
+  COL_CASE, COL_PANEL, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // the case, the bottom bezel, and the weather
+                                                                           // panel (in the old top-left text's place); COL_TOP_RIGHT unused
   COL_EDGE, COL_LCD, COL_UNLIT,                                            // the LCD window
   COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_BT: the bottom bezel's; FRAME, CHG, SIG, MUTE unused)
   COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,                               // the time
@@ -149,7 +151,7 @@ typedef struct {
 // shows until a colour is changed.
 static const uint8_t COLOR_DEFAULTS[COL_COUNT] = {
   [COL_CASE] = GColorBlackARGB8,
-  [COL_TOP_LEFT] = GColorWhiteARGB8, [COL_TOP_RIGHT] = GColorWhiteARGB8,
+  [COL_PANEL] = GColorLightGrayARGB8, [COL_TOP_RIGHT] = GColorWhiteARGB8,
   [COL_BADGE] = GColorWhiteARGB8, [COL_HEART] = GColorWhiteARGB8, [COL_LABEL] = GColorWhiteARGB8,
   [COL_EDGE] = GColorBlackARGB8, [COL_LCD] = GColorWhiteARGB8, [COL_UNLIT] = GColorLightGrayARGB8,
   [COL_WEEKDAY] = GColorBlackARGB8, [COL_FRAME] = GColorBlackARGB8, [COL_BT] = GColorWhiteARGB8,
@@ -816,6 +818,7 @@ static void use_night_colors(void) {
   s_col[COL_UNLIT] = GColorWhite;  // no unlit segments or faint labels at night
   s_col[COL_BADGE] = GColorFromHEX(0xFF0000);
   s_col[COL_EDGE] = s_col[COL_RULES] = GColorDarkGray;
+  s_col[COL_PANEL] = GColorLightGray;
 }
 
 static void apply_theme(void) {
@@ -841,7 +844,7 @@ static void apply_theme(void) {
     s_col[COL_HEART] = s_col[COL_LABEL] = s_col[COL_BT] = s_col[COL_PM] = frame_text;
     s_col[COL_EDGE] = GColorBlack;
     s_col[COL_LCD] = inv ? GColorBlack : GColorWhite;
-    s_col[COL_UNLIT] = inv ? GColorDarkGray : GColorLightGray;
+    s_col[COL_UNLIT] = s_col[COL_PANEL] = inv ? GColorDarkGray : GColorLightGray;
   }
   if (s_night) use_night_colors();  // instead of all of the above
   s_lcd = s_col[COL_LCD];
@@ -1693,6 +1696,25 @@ static void draw_lcd_dots(void) {
   }
 }
 
+// The weather panel (the low / high / feels-like box, left of the divider under the rule): the
+// LCD's own background, shaded in the panel colour, or that colour's dots on a quarter of it.
+enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_COUNT };
+#define PANEL_DOTS_DENSITY 4
+static void draw_weather_panel(void) {
+  if (s_settings.weather_panel == PANEL_PLAIN) return;
+  const GColor c = s_col[COL_PANEL];
+  if (s_settings.weather_panel == PANEL_SHADED) {
+    fill(LCD_X, ROW3_LINE_Y, ROW3_DIV_X - LCD_X, LCD_Y + LCD_H - ROW3_LINE_Y, c, false);
+    return;
+  }
+  for (int y = ROW3_LINE_Y; y < LCD_Y + LCD_H; y++) {
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    for (int x = LCD_X; x < ROW3_DIV_X; x++) {
+      if (BAYER4[y & 3][x & 3] < PANEL_DOTS_DENSITY) row.data[x] = c.argb;
+    }
+  }
+}
+
 // Everything on the white LCD panel, drawn straight into the framebuffer.
 static void draw_lcd(void) {
   draw_lcd_edges();
@@ -1710,8 +1732,12 @@ static void draw_lcd(void) {
   draw_time();
   draw_steps();
   use_digits(AREA_OTHER);
+  draw_weather_panel();
   draw_rules();
+  // (a font's edges blend into a shaded panel)
+  if (s_settings.weather_panel == PANEL_SHADED) s_text_bg = s_col[COL_PANEL];
   draw_temperature_range();
+  s_text_bg = (GColor){ .argb = 0 };
   draw_weather_box();
   if (s_settings.lcd_dots) draw_lcd_dots();
 }
@@ -2126,6 +2152,11 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     s_settings.inverted = tuple_int(t);
     settings_changed = true;
   }
+  if ((t = dict_find(iter, MESSAGE_KEY_WeatherPanel))) {
+    const char *v = t->value->cstring;
+    s_settings.weather_panel = strcmp(v, "shaded") == 0 ? PANEL_SHADED : strcmp(v, "dots") == 0 ? PANEL_DOTS : PANEL_PLAIN;
+    settings_changed = true;
+  }
   if ((t = dict_find(iter, MESSAGE_KEY_LcdBackground))) {
     s_settings.lcd_dots = strcmp(t->value->cstring, "dots") == 0;
     settings_changed = true;
@@ -2229,6 +2260,7 @@ static void init(void) {
   if (s_settings.range_marks >= MARKS_COUNT) s_settings.range_marks = MARKS_TALL;
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;
+  if (s_settings.weather_panel >= PANEL_COUNT) s_settings.weather_panel = PANEL_PLAIN;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
   if (s_settings.night_digits > DIGITS_COUNT || (s_settings.night_digits && dotted_style(s_settings.night_digits - 1))) {

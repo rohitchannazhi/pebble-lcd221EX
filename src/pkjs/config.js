@@ -188,6 +188,15 @@ module.exports = [
         "description": "While rain is possible in the next hour (above 0%), a pill with a raindrop and the chance (e.g. 40%) in the middle of the bottom bezel. From the weather, for your location."
       },
       {
+        "type": "select", "messageKey": "WeatherPanel", "label": "Weather panel", "defaultValue": "plain",
+        "description": "The background behind today's low, high and feels-like: the screen's own, shaded, or with 25% dots. In light gray (dark gray with Inverted colors), or the Weather panel color with Use custom colors on.",
+        "options": [
+          { "label": "Plain", "value": "plain" },
+          { "label": "Shaded", "value": "shaded" },
+          { "label": "25% dots", "value": "dots" }
+        ]
+      },
+      {
         "type": "select", "messageKey": "LcdBackground", "label": "Screen background", "defaultValue": "plain",
         "description": "Dots on a quarter of the background, in the unlit segments' color (light gray, or dark gray with Inverted colors).",
         "options": [
@@ -250,6 +259,7 @@ module.exports = [
       colorItem("ColMinutes", "Minute digits", "000000"),
       colorHeading("Bottom row"),
       colorItem("ColDate", "Low / high / feels-like and battery", "000000"),
+      colorItem("ColTopLeft", "Weather panel background (Shaded or 25% dots)", "aaaaaa"),
       colorItem("ColRules", "Divider lines", "000000"),
       colorItem("ColRight", "Temperature", "000000")
     ]

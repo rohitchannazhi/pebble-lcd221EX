@@ -59,6 +59,7 @@ heart rate and weather are sample values.
 | | Divider lines | **Solid**, Segmented (dashes), Ruler ticks (a hairline with ticks), Corner brackets (no lines: brackets at the LCD's four corners and at the low / high / feels-like box's), HUD chamfer (the line bends down at 45° into the divider). The line over the bottom row stops at the divider, leaving the battery open under the time. The LCD window's top and bottom edges follow the same style (only Solid draws the plain LCD window edge band; Corner brackets leaves just the four corners). The bottom row is centred between the divider and the bottom of the LCD |
 | | Window edge | **Match the dividers** (the edge follows the divider style, as above), Center tab (the line steps out around the middle, with the LCD reaching into it), Notched (broken in three places, ends bent inward, with the case filling the cut corners). The LCD window edge colour (Use custom colors) colours every edge style |
 | | Chance of rain | On. While rain is possible in the next hour (the higher of this hour's and the next one's chance, from Open-Meteo's hourly forecast, above 0%), a pill with a raindrop and the chance (e.g. `40%`) in the middle of the bottom bezel |
+| | Weather panel | **Plain**, Shaded, 25% dots: the background behind the low / high / feels-like, in light gray (dark gray with Inverted colors) or the Weather panel color (Use custom colors) |
 | | Screen background | **Plain**, 25% dots (the unlit segments' colour on a quarter of the background's pixels: light gray dots, or dark gray ones with Inverted colors) |
 | | Show unlit segments | On, Off |
 | | Backlight color | **System default** (your watch's normal colour), Amber, Warm white, Red, Orange, Yellow, Green, Cyan, Blue, Purple, Pink, **Custom color...** (shows the app's own color picker, the watch's 64 colors) |
@@ -67,7 +68,7 @@ heart rate and weather are sample values.
 | | LCD panel | LCD window edge (the lines above and below the LCD, in any Window edge style), LCD background, unlit segments and labels |
 | | Top row | Steps, weekday and day |
 | | Time | Hour digits, colon, minute digits |
-| | Bottom row | Low / high / feels-like and battery, divider lines, temperature (including the degree mark) |
+| | Bottom row | Low / high / feels-like and battery, weather panel background, divider lines, temperature (including the degree mark) |
 | Alerts | Vibrate on phone disconnect | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
 | | Vibrate on phone reconnect | Short pulse (same patterns) |
 
