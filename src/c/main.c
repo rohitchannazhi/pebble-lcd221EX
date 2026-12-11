@@ -110,6 +110,7 @@ typedef struct {
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
   uint16_t steps_goal;         // the steps scale's top (0 in older saves: STEPS_GOAL_DEFAULT)
   uint8_t weather_panel;       // the low / high / feels-like box's background: PANEL_PLAIN, ...
+  uint8_t bottom_dots;         // 1: the bottom bezel textured with 25% dots (see bezel_dot_color)
 } Settings;
 
 typedef struct {
@@ -1703,12 +1704,45 @@ static void draw_lcd_dots(void) {
   }
 }
 
+// The bottom bezel's 25% dots: the case colour a third of the way to white (on a dark case) or
+// black (on a light one).
+#define BEZEL_DOTS_DENSITY 4
+static GColor bezel_dot_color(void) {
+  const GColor c = s_col[COL_CASE];
+  return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2);
+}
+
+// The bottom bezel's dots, wherever its case colour shows (the LCD window edge stays as it is).
+static void draw_bezel_dots(void) {
+  if (!s_settings.bottom_dots) return;
+  const GColor dot = bezel_dot_color();
+  for (int y = LCD_Y + LCD_H; y < PBL_DISPLAY_HEIGHT; y++) {
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    for (int x = row.min_x; x <= row.max_x; x++) {
+      if (row.data[x] == s_col[COL_CASE].argb && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY) row.data[x] = dot.argb;
+    }
+  }
+}
+
 // The weather panel (the low / high / feels-like box, left of the divider under the rule): the
-// LCD's own background, shaded in the panel colour, or that colour's dots on a quarter of it.
-enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_COUNT };
+// LCD's own background, shaded in the panel colour, or that colour's dots on a quarter of it; or
+// part of the bottom bezel: the case colour (and its dots), with no window edge between them.
+enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
 #define PANEL_DOTS_DENSITY 4
 static void draw_weather_panel(void) {
   if (s_settings.weather_panel == PANEL_PLAIN) return;
+  if (s_settings.weather_panel == PANEL_BAR) {
+    const GColor c = s_col[COL_CASE], dot = bezel_dot_color();
+    for (int y = ROW3_LINE_Y; y < LCD_Y + LCD_H + 5; y++) {  // (down through the edge and a Center tab)
+      GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+      const int i = y - ROW3_LINE_Y;
+      const int x0 = i <= 4 ? 7 - i : LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
+      for (int x = x0; x < x1; x++) {
+        row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
+      }
+    }
+    return;
+  }
   // With the Center tab edge, the LCD reaches 3 rows further down in the middle: the panel too.
   const GColor c = s_col[COL_PANEL];
   const bool shaded = s_settings.weather_panel == PANEL_SHADED, tab = s_settings.edge_style == EDGE_TAB;
@@ -1745,9 +1779,20 @@ static void draw_lcd(void) {
   use_digits(AREA_OTHER);
   draw_weather_panel();
   draw_rules();
-  // (a font's edges blend into a shaded panel)
+  // (a font's edges blend into a shaded panel; on the bezel, the numbers are in its text colour,
+  // and fade into the case)
+  const bool bar = s_settings.weather_panel == PANEL_BAR;
   if (s_settings.weather_panel == PANEL_SHADED) s_text_bg = s_col[COL_PANEL];
+  const GColor lcd = s_lcd, date = s_col[COL_DATE], rules = s_col[COL_RULES];
+  if (bar) {
+    s_text_bg = s_lcd = s_col[COL_CASE];
+    s_col[COL_DATE] = s_col[COL_HEART];
+    s_col[COL_RULES] = mix_color(s_col[COL_HEART], s_col[COL_CASE], 1);
+  }
   draw_temperature_range();
+  s_lcd = lcd;
+  s_col[COL_DATE] = date;
+  s_col[COL_RULES] = rules;
   s_text_bg = (GColor){ .argb = 0 };
   draw_weather_box();
   if (s_settings.lcd_dots) draw_lcd_dots();
@@ -1907,6 +1952,7 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   s_fb = graphics_capture_frame_buffer(ctx);
   if (!s_fb) return;
   draw_lcd();
+  draw_bezel_dots();
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 
@@ -2165,7 +2211,12 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   }
   if ((t = dict_find(iter, MESSAGE_KEY_WeatherPanel))) {
     const char *v = t->value->cstring;
-    s_settings.weather_panel = strcmp(v, "shaded") == 0 ? PANEL_SHADED : strcmp(v, "dots") == 0 ? PANEL_DOTS : PANEL_PLAIN;
+    s_settings.weather_panel = strcmp(v, "shaded") == 0 ? PANEL_SHADED : strcmp(v, "dots") == 0 ? PANEL_DOTS
+        : strcmp(v, "bar") == 0 ? PANEL_BAR : PANEL_PLAIN;
+    settings_changed = true;
+  }
+  if ((t = dict_find(iter, MESSAGE_KEY_BottomBar))) {
+    s_settings.bottom_dots = strcmp(t->value->cstring, "dots") == 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_LcdBackground))) {
@@ -2272,6 +2323,7 @@ static void init(void) {
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;
   if (s_settings.weather_panel >= PANEL_COUNT) s_settings.weather_panel = PANEL_PLAIN;
+  if (s_settings.bottom_dots > 1) s_settings.bottom_dots = 0;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
   if (s_settings.night_digits > DIGITS_COUNT || (s_settings.night_digits && dotted_style(s_settings.night_digits - 1))) {

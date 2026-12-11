@@ -188,10 +188,19 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "WeatherPanel", "label": "Weather panel", "defaultValue": "plain",
-        "description": "The background behind today's low, high and feels-like: the screen's own, shaded, or with 25% dots. In light gray (dark gray with Inverted colors), or the Weather panel color with Use custom colors on.",
+        "description": "The background behind today's low, high and feels-like: the screen's own, shaded, or with 25% dots (in light gray, dark gray with Inverted colors, or the Weather panel color with Use custom colors on); or part of the bottom bar, in the case color (and its dots), its numbers in the heart rate's color.",
         "options": [
           { "label": "Plain", "value": "plain" },
           { "label": "Shaded", "value": "shaded" },
+          { "label": "25% dots", "value": "dots" },
+          { "label": "Part of the bottom bar", "value": "bar" }
+        ]
+      },
+      {
+        "type": "select", "messageKey": "BottomBar", "label": "Bottom bar", "defaultValue": "plain",
+        "description": "The bottom bar's case color plain, or with 25% dots in a lighter shade of it (darker on a light case).",
+        "options": [
+          { "label": "Plain", "value": "plain" },
           { "label": "25% dots", "value": "dots" }
         ]
       },
