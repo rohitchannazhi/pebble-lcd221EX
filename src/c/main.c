@@ -1468,6 +1468,19 @@ static void draw_brackets(int x0, int x1, int y0, int y1, int corners, int a, in
 
 // The lines between the time and the bottom row and between its two boxes, in
 // the chosen style.
+// With the weather panel part of the bottom bar and the Center tab edge, the tab moves from the
+// LCD's bottom edge to the panel's top: the panel rises 3 px into the LCD around the middle of its
+// line, with 45-degree steps. How far it rises at column x.
+// The weather panel's backgrounds (see draw_weather_panel).
+enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
+#define PANEL_TAB_W 68
+static int panel_tab_rise(int x) {
+  if (s_settings.weather_panel != PANEL_BAR || s_settings.edge_style != EDGE_TAB) return 0;
+  const int t0 = (LCD_X + ROW3_DIV_X - PANEL_TAB_W) / 2, t1 = t0 + PANEL_TAB_W;
+  const int d = x - t0 < t1 - 1 - x ? x - t0 : t1 - 1 - x;
+  return d < 0 ? 0 : d > 3 ? 3 : d;
+}
+
 static void draw_rules(void) {
   const GColor c = s_col[COL_RULES];
   const int y0 = ROW3_LINE_Y, yb = LCD_Y + LCD_H - 1, xd = ROW3_DIV_X;
@@ -1488,12 +1501,13 @@ static void draw_rules(void) {
     if (style == LINES_RULER) fill(6 - i, y0 + i, 1, 1, c, false);
     else if (style != LINES_SEGMENTED || k % 9 < 6) fill(6 - i, y0 + i, 2, 1, c, false);
   }
-  for (int x = 7; x < xd - arm; x++, k++) {  // the line
+  for (int x = 7; x < xd - arm; x++, k++) {  // the line (stepping up over a panel's tab)
+    const int y = y0 - panel_tab_rise(x), step = panel_tab_rise(x - 1) != panel_tab_rise(x);
     if (style == LINES_RULER) {
-      fill(x, y0, 1, 1, c, false);
-      if (x % 8 == 4) fill(x, y0 + 1, 1, x % 32 == 4 ? 3 : 1, c, false);
+      fill(x, y, 1, 1 + step, c, false);
+      if (x % 8 == 4) fill(x, y + 1, 1, x % 32 == 4 ? 3 : 1, c, false);
     } else if (style != LINES_SEGMENTED || k % 9 < 6) {
-      fill(x, y0, 1, 2, c, false);
+      fill(x, y, 1, 2 + step, c, false);
     }
   }
   for (int i = 0; i < arm; i++, k++) {  // the arm
@@ -1730,17 +1744,17 @@ static void draw_bezel_dots(void) {
 // The weather panel (the low / high / feels-like box, left of the divider under the rule): the
 // LCD's own background, shaded in the panel colour, or that colour's dots on a quarter of it; or
 // part of the bottom bezel: the case colour (and its dots), with no window edge between them.
-enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
 #define PANEL_DOTS_DENSITY 4
 static void draw_weather_panel(void) {
   if (s_settings.weather_panel == PANEL_PLAIN) return;
   if (s_settings.weather_panel == PANEL_BAR) {
     const GColor c = s_col[COL_CASE], dot = bezel_dot_color();
-    for (int y = ROW3_LINE_Y; y < LCD_Y + LCD_H + 5; y++) {  // (down through the edge and a Center tab)
+    for (int y = ROW3_LINE_Y - 3; y < LCD_Y + LCD_H + 5; y++) {  // (down through the edge and a Center tab)
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
       const int i = y - ROW3_LINE_Y;
       const int x0 = i <= 4 ? 7 - i : LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
-      for (int x = x0; x < x1; x++) {
+      for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
+        if (i < 0 && -i > panel_tab_rise(x)) continue;  // above the line, but for the tab
         row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
       }
     }
