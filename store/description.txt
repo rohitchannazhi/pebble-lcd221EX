@@ -1,7 +1,7 @@
 A Pebble Time 2 watch face that recreates the look of the Casio W-221H digital watch: a crisp LCD with 7-segment digits, faint "unlit" segments like a real display, a dot-matrix weekday, and a bezel along the bottom.
 
 WHAT IT SHOWS
-- Time (12 or 24 hour, with a P after noon), weekday and day of the month (MON 05)
+- Time (12 or 24 hour, with PM on the bottom bezel), weekday and day of the month (MON 05)
 - The current temperature, and today's low, high and feels-like temperature (C or F, or follow your watch)
 - Steps, with a scale filling up towards your daily goal
 - Battery level in big digits

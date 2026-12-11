@@ -132,7 +132,7 @@ enum { WX_NONE = 0, WX_SUN, WX_MOON, WX_PARTLY, WX_PARTLY_NIGHT, WX_CLOUD, WX_RA
 typedef enum {
   COL_CASE, COL_TOP_LEFT, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // the case and the bottom bezel (COL_TOP_*: unused)
   COL_EDGE, COL_LCD, COL_UNLIT,                                            // the LCD window
-  COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (all but COL_WEEKDAY unused)
+  COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_BT: the bottom bezel's; FRAME, CHG, SIG, MUTE unused)
   COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,                               // the time
   COL_DST, COL_DATE, COL_RULES, COL_RIGHT,                                 // bottom row of the LCD (COL_DST: unused)
   COL_COUNT
@@ -152,10 +152,10 @@ static const uint8_t COLOR_DEFAULTS[COL_COUNT] = {
   [COL_TOP_LEFT] = GColorWhiteARGB8, [COL_TOP_RIGHT] = GColorWhiteARGB8,
   [COL_BADGE] = GColorWhiteARGB8, [COL_HEART] = GColorWhiteARGB8, [COL_LABEL] = GColorWhiteARGB8,
   [COL_EDGE] = GColorBlackARGB8, [COL_LCD] = GColorWhiteARGB8, [COL_UNLIT] = GColorLightGrayARGB8,
-  [COL_WEEKDAY] = GColorBlackARGB8, [COL_FRAME] = GColorBlackARGB8, [COL_BT] = GColorBlackARGB8,
+  [COL_WEEKDAY] = GColorBlackARGB8, [COL_FRAME] = GColorBlackARGB8, [COL_BT] = GColorWhiteARGB8,
   [COL_CHG] = GColorBlackARGB8, [COL_SIG] = GColorBlackARGB8, [COL_MUTE] = GColorBlackARGB8,
   [COL_HOURS] = GColorBlackARGB8, [COL_COLON] = GColorBlackARGB8, [COL_MINUTES] = GColorBlackARGB8,
-  [COL_PM] = GColorBlackARGB8,
+  [COL_PM] = GColorWhiteARGB8,
   [COL_DST] = GColorBlackARGB8, [COL_DATE] = GColorBlackARGB8, [COL_RULES] = GColorBlackARGB8,
   [COL_RIGHT] = GColorBlackARGB8,
 };
@@ -211,7 +211,6 @@ static GColor s_col[COL_COUNT];
 static GColor s_lcd;                 // the LCD's background (= s_col[COL_LCD])
 static GColor s_ghost;               // unlit segments and dots, drawn dithered (= s_col[COL_UNLIT])
 static int s_ghost_density;          // dot density of s_ghost, out of DENSITY_FULL
-static int s_label_off_density;      // dot density of inactive indicator labels (drawn in s_ghost)
 
 // ---------------------------------------------------------------------------
 // Framebuffer raster primitives
@@ -224,9 +223,6 @@ static int s_label_off_density;      // dot density of inactive indicator labels
 // light dots on black look brighter than dark dots on white.
 #define GHOST_DENSITY 7
 #define GHOST_DENSITY_INVERTED 4
-// Inactive indicator labels are solid, except when inverted: dark gray is the
-// darkest shade the display has, so they are drawn as dots instead.
-#define LABEL_OFF_DENSITY_INVERTED 8
 static const uint8_t BAYER4[4][4] = {
   { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 },
 };
@@ -842,7 +838,7 @@ static void apply_theme(void) {
     for (int i = 0; i < COL_COUNT; i++) s_col[i] = ink;
     s_col[COL_CASE] = frame;
     s_col[COL_BADGE] = frame_text;
-    s_col[COL_HEART] = s_col[COL_LABEL] = frame_text;
+    s_col[COL_HEART] = s_col[COL_LABEL] = s_col[COL_BT] = s_col[COL_PM] = frame_text;
     s_col[COL_EDGE] = GColorBlack;
     s_col[COL_LCD] = inv ? GColorBlack : GColorWhite;
     s_col[COL_UNLIT] = inv ? GColorDarkGray : GColorLightGray;
@@ -856,7 +852,6 @@ static void apply_theme(void) {
   // a dark one (dark gray is the darkest shade there is, so dots make it dimmer).
   const bool dark = is_dark(s_lcd);
   s_ghost_density = dark ? GHOST_DENSITY_INVERTED : GHOST_DENSITY;
-  s_label_off_density = dark ? LABEL_OFF_DENSITY_INVERTED : DENSITY_FULL;
 }
 
 static void apply_backlight(void) {
@@ -876,8 +871,8 @@ static void apply_backlight(void) {
 #define LCD_X 0
 #define LCD_Y 0
 #define LCD_W 200
-#define LCD_H 204
-#define BEZEL_H 22
+#define LCD_H 200
+#define BEZEL_H 26
 _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and the bezel don't fill the screen");
 
 // Row 1: weekday and day of the month (left) and the weather (right), in the rows
@@ -886,20 +881,19 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 #define BOX_TOP 10      // the row's top (= weekday top)
 #define BOX_BOTTOM 38   // and bottom (= weekday bottom)
 #define WX_H 34         // the weather's height, from BOX_TOP
-#define LABEL_H 10      // indicator label height in rows
 
 // Row 2: the time.
 // Proportions measured on the W-221H: the time is ~41% of the LCD height and sits
 // just above the rule, and its digits are spread across nearly the whole width: the first digit's box starts about
 // 4px from the edge. (The original's PM marker, in the empty left part of that box, is an
 // indicator here.)
-#define TIME_Y 60
+#define TIME_Y 56
 #define TIME_W 35
-#define TIME_H 84
+#define TIME_H 74
 #define STEPS_W 15      // the steps column, left of the time
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
-#define ROW3_LINE_Y 156
+#define ROW3_LINE_Y 144
 #define ROW3_DIV_X 161  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
@@ -953,136 +947,6 @@ static void draw_bezel_text(GContext *ctx, Bezel bar, BezelGroup g, const char *
   draw_text(ctx, text, GRect(x, top, w, 22), align, color);
 }
 
-// Draws a label so it fits its indicator-box cell. The text is drawn in the
-// bold font with its ink starting on the cell's top row, then re-sampled in
-// the framebuffer (nearest-neighbour, so edges stay crisp), one letter at a time,
-// vertically to `height` rows by dropping rows from inside each letter (see row_to_drop),
-// so horizontal bars keep their thickness, and drawn with the ordered dither at `density`
-// (out of DENSITY_FULL). The result is centred in `cell` (or right-aligned); only the
-// cell's interior is touched.
-#define FIT_MAX_W 42  // the widest label cell ("active only") is 42 px,
-#define FIT_MAX_H 12  // and none is taller than 12 rows
-#define FIT_MAX_LETTERS 8
-#define BAR_RUN 4  // a horizontal run of this many ink pixels makes a row part of a bar
-
-typedef uint8_t FitRows[FIT_MAX_H][FIT_MAX_W];
-
-// The longest horizontal run of ink in one row of a letter (columns x0..x1).
-static int longest_run(const FitRows buf, int y, int x0, int x1) {
-  int best = 0, run = 0;
-  for (int x = x0; x <= x1; x++) {
-    run = buf[y][x] ? run + 1 : 0;
-    if (run > best) best = run;
-  }
-  return best;
-}
-
-// Which of a letter's `n` rows (rows[] holds their indices into buf) to drop when it
-// is one row too tall. Never the first or last row, and rows that belong to a
-// horizontal bar are avoided (dropping one would thin the bar to 1px while the
-// letter's other bars stay 2px). Among the rest, the row most like its neighbour
-// wins, then the one nearest the middle of the letter, where a letter is usually
-// just vertical strokes.
-static int row_to_drop(const FitRows buf, const int *rows, int n, int x0, int x1) {
-  int best = n / 2, best_cost = 1 << 30;
-  for (int i = 1; i < n - 1; i++) {
-    int up = 0, down = 0;
-    for (int x = x0; x <= x1; x++) {
-      up += buf[rows[i]][x] != buf[rows[i - 1]][x];
-      down += buf[rows[i]][x] != buf[rows[i + 1]][x];
-    }
-    int like = up < down ? up : down;  // differences from the most similar neighbour
-    int bar = longest_run(buf, rows[i], x0, x1) >= BAR_RUN ? 1000 : 0;
-    int middle = abs(2 * i - (n - 1));
-    int cost = bar + like * 10 + middle;
-    if (cost < best_cost) { best_cost = cost; best = i; }
-  }
-  return best;
-}
-
-static void draw_fitted_text(GContext *ctx, const char *text, GRect cell, int height, GColor color,
-                             int density, int align) {
-  if (color.argb == s_lcd.argb) return;  // invisible, and the ink could not be told from the LCD
-  // Gothic 18 bold capitals start 7px below the text box's top.
-  GRect box = GRect(cell.origin.x - 1, cell.origin.y - 7, cell.size.w + 2, 22);
-  draw_text(ctx, text, box, GTextAlignmentCenter, color);
-  GBitmap *fb = graphics_capture_frame_buffer(ctx);
-  if (!fb) return;
-  int x0 = cell.origin.x, x1 = x0 + cell.size.w - 1;
-  int y0 = cell.origin.y, y1 = y0 + cell.size.h - 1;
-
-  // Ink bounding box inside the cell.
-  int ix0 = x1, ix1 = x0, iy0 = y1, iy1 = y0;
-  for (int y = y0; y <= y1; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
-    for (int x = x0; x <= x1; x++) {
-      if (row.data[x] != color.argb) continue;
-      if (x < ix0) ix0 = x;
-      if (x > ix1) ix1 = x;
-      if (y < iy0) iy0 = y;
-      if (y > iy1) iy1 = y;
-    }
-  }
-  int w = ix1 - ix0 + 1, h = iy1 - iy0 + 1;
-  if (w <= 0 || h <= 0 || w > FIT_MAX_W || h > FIT_MAX_H) {
-    graphics_release_frame_buffer(ctx, fb);
-    return;
-  }
-  static FitRows buf, out;
-  for (int y = 0; y < h; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, iy0 + y);
-    for (int x = 0; x < w; x++) {
-      buf[y][x] = row.data[ix0 + x] == color.argb;  // 1 = ink
-      row.data[ix0 + x] = s_lcd.argb;
-    }
-  }
-
-  // Re-sample one letter (a run of columns with ink) at a time into `out`.
-  int rows_out = h > height ? height : h;
-  int kept = 0, letter = 0, prev_end = 0;
-  for (int x = 0; x < w && letter < FIT_MAX_LETTERS;) {
-    bool ink = false;
-    for (int y = 0; y < h; y++) ink |= buf[y][x];
-    if (!ink) { x++; continue; }
-    int start = x;
-    for (; x < w; x++) {
-      bool col = false;
-      for (int y = 0; y < h; y++) col |= buf[y][x];
-      if (!col) break;
-    }
-    int len = x - start, last = x - 1;
-
-    // Vertical: drop rows from this letter until it fits.
-    int rows[FIT_MAX_H], n = h;
-    for (int i = 0; i < h; i++) rows[i] = i;
-    while (n > height) {
-      int drop = row_to_drop(buf, rows, n, start, last);
-      for (int i = drop; i < n - 1; i++) rows[i] = rows[i + 1];
-      n--;
-    }
-
-    // Horizontal: the letter's width and the text's own spacing are kept.
-    const int gap = kept > 0 ? start - prev_end - 1 : 0;
-    if (kept + gap + len > FIT_MAX_W) break;
-    for (int y = 0; y < rows_out; y++) {
-      for (int i = 0; i < gap; i++) out[y][kept + i] = 0;
-      for (int i = 0; i < len; i++) out[y][kept + gap + i] = buf[rows[y]][start + i];
-    }
-    kept += gap + len;
-    prev_end = last;
-    letter++;
-  }
-
-  int ox = align == ALIGN_RIGHT ? x1 + 1 - kept : align == ALIGN_LEFT ? x0 : (x0 + x1 + 1) / 2 - kept / 2, oy = y0 + (cell.size.h - rows_out) / 2;
-  for (int y = 0; y < rows_out; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, oy + y);
-    for (int i = 0; i < kept; i++) {
-      bool lit = out[y][i] && BAYER4[(oy + y) & 3][(ox + i) & 3] < density;
-      row.data[ox + i] = lit ? color.argb : s_lcd.argb;
-    }
-  }
-  graphics_release_frame_buffer(ctx, fb);
-}
 
 // How far the Quiet Time colon line reaches beyond the colon's dots, at each end.
 #define QUIET_LINE_EXTRA 3
@@ -1180,13 +1044,13 @@ static void steps_text(char *text, size_t n) {
 // weekday comes after it. Under it, down the left of the time, a narrow scale filling up towards
 // the day's goal (a tick every tenth, longer at half and at the goal).
 #define STEPS_GOAL_DEFAULT 10000
-static int weekday_x(void) { return 3 + BEZEL_CAP[BG_NORMAL] + 5; }
+static int weekday_x(void) { return 2 + BEZEL_CAP[BG_SMALL] + 9; }
 
 static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   char text[12];
   steps_text(text, sizeof(text));
-  bezel_draw_text_up(BG_NORMAL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_NORMAL, text)) / 2, ink);
+  bezel_draw_text_up(BG_SMALL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
   const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
   const int top = BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
@@ -1207,7 +1071,7 @@ static void draw_time(void) {
   static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, STEPS_W + 140 };
   const int colon_x = STEPS_W + 85;
   enum { FONT_TIME_DX = 0 };
-  // (P for PM is drawn by draw_indicators.)
+  // (PM is on the bottom bezel, beside BT.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
   // 12-hour: the first digit is blank or a 1 (or with the leading zero, 0 or 1). 24-hour: the
   // leading zero is optional.
@@ -1339,8 +1203,8 @@ static const char DEGREE_BITS[] =
 // the digits it has (no unlit ones) and a minus only below zero (before the digits, or above the
 // mark with triangles); no degree mark (the top row's temperature has one).
 #define RANGE_DIGIT_W 13      // the digits' smallest size (they grow when the numbers are short)
-#define RANGE_DIGIT_H 30
-#define RANGE_DIGIT_W_MAX 17  // (39 px tall: as tall as the row has room for)
+#define RANGE_DIGIT_H 28  // (range_digit_h(RANGE_DIGIT_W))
+#define RANGE_DIGIT_W_MAX 18  // (38 px tall)
 #define RANGE_LOW_X 6     // the low's slot (each RANGE_SLOT_W wide, clear of corner brackets)
 #define RANGE_HIGH_X 57   // the high's
 #define RANGE_FEELS_X 108 // and the feels-like temperature's
@@ -1494,7 +1358,7 @@ static int range_digit_w(int lo, int hi, int feels, bool valid, bool feels_valid
   }
   return RANGE_DIGIT_W;
 }
-static int range_digit_h(int w) { return w * RANGE_DIGIT_H / RANGE_DIGIT_W; }
+static int range_digit_h(int w) { return 2 * w + 2; }  // (13 px wide: 28 tall)
 
 // In a font: the range size, or the date's (a little smaller) when a number wouldn't fit its slot.
 static FontGroup range_group(int lo, int hi, int feels, bool valid, bool feels_valid) {
@@ -1909,108 +1773,23 @@ static void draw_bottom_bezel(GContext *ctx) {
   draw_bezel_text(ctx, BAR_BOTTOM, BG_NORMAL, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
   // While rain is possible in the next hour, the chance of rain in the middle.
   draw_rain_pill(ctx);
-  // Bluetooth on the right, as far in as the heart on the left: lit while the phone is connected,
-  // faint when not.
+  // Bluetooth on the right, as far in as the heart on the left, and in 12-hour time PM before it,
+  // each in its own colour: lit while the phone is connected (after noon), faint when not.
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
-  const GColor bt = s_connected ? s_col[COL_HEART] : mix_color(s_col[COL_HEART], s_col[COL_CASE], 1);
-  draw_icon(ctx, PBL_DISPLAY_WIDTH - 12 - 9, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - (int)ARRAY_LENGTH(BT)) / 2,
-            BT, ARRAY_LENGTH(BT), bt);
-}
-
-#define INDICATORS 2  // BT and (in 12-hour time) PM
-
-// One indicator: its label (NULL: not shown in this layout), whether it is on, and its colour when on.
-typedef struct {
-  const char *label;
-  bool on;
-  GColor ink;
-} Indicator;
-
-// The indicators' box: the bottom row's right box (its top-left corner, width and height).
-#define IND_X0 (ROW3_DIV_X + 2)
-#define IND_Y0 (ROW3_LINE_Y + 2)
-#define IND_W (LCD_W - ROW3_DIV_X - 2)
-#define IND_H (LCD_Y + LCD_H - ROW3_LINE_Y - 2)
-
-// The "Dot matrix" style's indicator labels: 3x5 letters of 2x2 px dots (10 px tall), 2 px apart.
-static const char *tiny_letter(char ch) {
-  switch (ch) {
-    case 'B': return "##.#.###.#.###.";
-    case 'C': return "####..#..#..###";
-    case 'D': return "##.#.##.##.###.";
-    case 'E': return "####..####..###";
-    case 'F': return "####..####..#..";
-    case 'G': return "####..#.##.####";
-    case 'H': return "#.##.#####.##.#";
-    case 'L': return "#..#..#..#..###";
-    case 'M': return "#.########.##.#";
-    case 'P': return "####.#####..#..";
-    case 'S': return "####..###..####";
-    case 'T': return "###.#..#..#..#.";
-    case 'U': return "#.##.##.##.####";
-    default:  return NULL;
+  const GColor bt = s_connected ? s_col[COL_BT] : mix_color(s_col[COL_BT], s_col[COL_CASE], 1);
+  const int bt_x = PBL_DISPLAY_WIDTH - 12 - 9;
+  draw_icon(ctx, bt_x, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - (int)ARRAY_LENGTH(BT)) / 2, BT, ARRAY_LENGTH(BT), bt);
+  if (!is_24h()) {
+    const GColor pm = s_now.tm_hour >= 12 ? s_col[COL_PM] : mix_color(s_col[COL_PM], s_col[COL_CASE], 1);
+    const int pw = bezel_text_width(BG_SMALL, "PM");
+    if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
+    bezel_draw_text(BG_SMALL, "PM", bt_x - 6 - pw, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - BEZEL_CAP[BG_SMALL]) / 2, pm);
+    graphics_release_frame_buffer(ctx, s_fb);
+    s_fb = NULL;
   }
 }
-
-static void draw_tiny_label(const char *text, GRect cell, int align, GColor color, int density) {
-  const int tw = 8 * (int)strlen(text) - 2;
-  int x = align == ALIGN_RIGHT ? cell.origin.x + cell.size.w - tw
-      : align == ALIGN_LEFT ? cell.origin.x : cell.origin.x + (cell.size.w - tw) / 2;
-  const int y = cell.origin.y + (cell.size.h - 10) / 2;
-  for (; *text; text++, x += 8) {
-    const char *bits = tiny_letter(*text);
-    for (int i = 0; bits && i < 15; i++) {
-      if (bits[i] != '#') continue;
-      for (int k = 0; k < 4; k++) {  // the dot's 4 pixels, dithered when off
-        const int px = x + i % 3 * 2 + k % 2, py = y + i / 3 * 2 + k / 2;
-        if (density >= DENSITY_FULL || BAYER4[py & 3][px & 3] < density) fill(px, py, 1, 1, color, false);
-      }
-    }
-  }
-}
-
-// Whether an indicator label is drawn in the bezel font's label size: in the styles without a
-// font of their own (not the dot matrix), if it has the characters and fits `w`.
-static bool bezel_label(const char *label, int w) {
-  return !font_active() && digit_style() != DIGITS_MATRIX && digit_style() != DIGITS_MATRIX_DOTTED &&
-         bezel_font_has(BG_LABEL, label) && bezel_text_width(BG_LABEL, label) <= w;
-}
-
-// An indicator label in `cell` (`align`: ALIGN_LEFT, ...) in `color` on `bg` (what the letters'
-// edges blend into), dotted below DENSITY_FULL: the dot matrix's tiny letters, the digit style's
-// font, or the bezel font's crisp 10 px capitals (the system font fitted to the cell if not).
-static void draw_label(GContext *ctx, const char *label, GRect cell, int align, GColor color, GColor bg,
-                       int density) {
-  const bool matrix = digit_style() == DIGITS_MATRIX || digit_style() == DIGITS_MATRIX_DOTTED;
-  if (!matrix && !font_active() && !bezel_label(label, cell.size.w)) {
-    draw_fitted_text(ctx, label, cell, LABEL_H, color, density, align);
-    return;
-  }
-  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  if (matrix) {
-    draw_tiny_label(label, cell, align, color, density);
-  } else if (font_active()) {
-    s_text_bg = bg;
-    font_draw_text(FG_LABEL, label, cell.origin.x, cell.size.w,
-                   cell.origin.y + (cell.size.h + font_height(FG_LABEL)) / 2, align, color, density);
-    s_text_bg = (GColor){ .argb = 0 };
-  } else {
-    const int tw = bezel_text_width(BG_LABEL, label);
-    const int x = cell.origin.x + (align == ALIGN_RIGHT ? cell.size.w - tw : align == ALIGN_LEFT ? 0 : (cell.size.w - tw) / 2);
-    bezel_draw_text_on(BG_LABEL, label, x, cell.origin.y + (cell.size.h - BEZEL_CAP[BG_LABEL]) / 2, color, bg, density);
-  }
-  graphics_release_frame_buffer(ctx, s_fb);
-  s_fb = NULL;
-}
-
-// An indicator's label in `cell`: lit, or faint dots when off.
-static void draw_indicator_label(GContext *ctx, const Indicator *ind, GRect cell, int align) {
-  draw_label(ctx, ind->label, cell, align, ind->on ? ind->ink : s_ghost, s_lcd,
-             ind->on ? DENSITY_FULL : s_label_off_density);
-}
-
 
 // Whether (px, py) is inside the rounded rectangle x, y, w, h with corner radius r.
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r) {
@@ -2035,18 +1814,7 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
-static void draw_indicators(GContext *ctx) {
-  // P for PM (12-hour time only): small, in the empty left part of the time's first digit box, as on
-  // the original.
-  if (!is_24h()) {
-    const Indicator pm = { "P", s_now.tm_hour >= 12, s_col[COL_PM] };
-    // (under a font's digits; at the bottom with segments, beside a 12-hour 1's right-hand segments)
-    // (the dot-matrix 1 has a foot: at the top there)
-    const bool matrix = digit_style() == DIGITS_MATRIX || digit_style() == DIGITS_MATRIX_DOTTED;
-    const int y = font_active() ? TIME_Y + (TIME_H + font_height(FG_TIME)) / 2 + 2
-                : matrix ? TIME_Y + 1 : TIME_Y + TIME_H - LABEL_H;
-    if (pm.on || s_settings.ghosts) draw_indicator_label(ctx, &pm, GRect(STEPS_W + 2, y, 24, LABEL_H), ALIGN_LEFT);
-  }
+static void draw_battery(GContext *ctx) {
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
   // like theirs, with a small battery filled to the level over them.
   const GColor ink = s_col[COL_DATE];
@@ -2105,7 +1873,7 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   // Text goes through the regular text API, so it comes after the framebuffer
   // is released.
   draw_bottom_bezel(ctx);
-  draw_indicators(ctx);
+  draw_battery(ctx);
 }
 
 // ---------------------------------------------------------------------------

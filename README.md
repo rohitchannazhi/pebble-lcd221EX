@@ -19,10 +19,10 @@ Version 1.4.0. Pebble Time 2 only (platform `emery`, 200x228 screen). Built and 
 | Steps | In the top-left corner, the day's step count on its side, reading up (in thousands from 1,000: `5.2K`, `12K`); under it, down the left of the time, a narrow scale filling up towards your daily goal (a tick every tenth, longer at half and at the goal) |
 | Weekday | After the steps: dot-matrix day name and the day of the month (`MON 05`) |
 | Weather | Right of the weekday: a picture of the weather (sun, moon, partly cloudy by day or night, cloud, rain, snow, storm, fog) and the current temperature (°C or °F) |
-| Time | Large 7-segment digits, with a small **P** in the empty left part of the first digit in 12-hour time (lit after noon). During Quiet Time the colon is a line. There is no top bezel: the LCD reaches the top of the screen |
+| Time | Large 7-segment digits. During Quiet Time the colon is a line. There is no top bezel: the LCD reaches the top of the screen |
 | Low / high / feels like | Today's low and high temperature and the feels-like temperature (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in) side by side, each after a mark (fading chevrons and a thermometer, triangles and a small thermometer, or LO / HI / FL) with dividers between them |
 | Battery | Right of the low / high / feels-like, under the time (no box): the watch's battery level in big digits like theirs, with a small battery and a `%` over them |
-| Bottom bezel | A heart and your latest heart rate on the left, Bluetooth on the right (lit while the phone is connected, faint when not), and in the middle the chance of rain while rain is likely |
+| Bottom bezel | A heart and your latest heart rate on the left; on the right Bluetooth (lit while the phone is connected, faint when not) and, in 12-hour time, **PM** before it (lit after noon, faint before); in the middle the chance of rain while rain is likely |
 
 Notes:
 
@@ -63,10 +63,10 @@ heart rate and weather are sample values.
 | | Show unlit segments | On, Off |
 | | Backlight color | **System default** (your watch's normal colour), Amber, Warm white, Red, Orange, Yellow, Green, Cyan, Blue, Purple, Pink, **Custom color...** (shows the app's own color picker, the watch's 64 colors) |
 | Custom colors | Use custom colors | Off. When on, every part of the face except the case (which keeps its **Case color**) takes the color chosen below, and **Inverted colors** is ignored. The pickers start out as the normal black-on-white theme |
-| | Bottom bezel | Heart, heart rate and BT, chance of rain |
+| | Bottom bezel | Heart, heart rate, chance of rain, PM, BT |
 | | LCD panel | LCD window edge (the lines above and below the LCD, in any Window edge style), LCD background, unlit segments and labels |
 | | Top row | Steps, weekday and day |
-| | Time | Hour digits, colon, minute digits, P (afternoon, in 12-hour time) |
+| | Time | Hour digits, colon, minute digits |
 | | Bottom row | Low / high / feels-like and battery, divider lines, temperature (including the degree mark) |
 | Alerts | Vibrate on phone disconnect | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
 | | Vibrate on phone reconnect | Short pulse (same patterns) |
