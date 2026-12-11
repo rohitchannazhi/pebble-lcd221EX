@@ -892,7 +892,12 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // just above the rule, and its digits are spread across nearly the whole width: the first digit's box starts about
 // 4px from the edge. (The original's PM marker, in the empty left part of that box, is an
 // indicator here.)
-#define TIME_Y 56
+// With the weather panel in the case colour there is no bottom bar: the rows below the weekday
+// move down by the bar's height (BAR_GAIN), the time by half of it, and the heart rate, the chance
+// of rain and PM go in a status row on the LCD between the time and the panel.
+#define NO_BAR (s_settings.weather_panel == 3)  // (PANEL_BAR)
+#define BAR_GAIN (BEZEL_H + 2)
+#define TIME_Y (56 + (NO_BAR ? BAR_GAIN / 2 : 0))
 #define TIME_W 35
 #define TIME_H 74
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
@@ -900,7 +905,9 @@ _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, n
 #define TIME_RIGHT (STEPS_W + 140 + TIME_W)  // the time's right edge (its last digit box's)
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
-#define ROW3_LINE_Y 144
+#define ROW3_LINE_Y (144 + (NO_BAR ? BAR_GAIN : 0))
+// The status row's middle (with no bottom bar).
+#define STATUS_MID ((TIME_Y + TIME_H + ROW3_LINE_Y) / 2)
 #define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
@@ -1138,19 +1145,17 @@ static void draw_time(void) {
 // The weather panel's backgrounds (see draw_weather_panel).
 enum { PANEL_PLAIN = 0, PANEL_SHADED = 1, PANEL_DOTS = 2, PANEL_BAR = 3, PANEL_COUNT };
 // With the panel in the case colour ("part of the bottom bar"), there is no bottom bar: the panel
-// runs down to the screen's bottom, and right of its divider the LCD does too (with the battery,
-// the PM pill and Bluetooth). The heart rate isn't shown.
+// runs down to the screen's bottom, and right of its divider the LCD does too (with the battery
+// and Bluetooth).
 #define BAR_COL_X (ROW3_DIV_X + 2)
 static bool panel_bar(void) { return s_settings.weather_panel == PANEL_BAR; }
-// Whether the chance of rain is shown (a pill on the bottom bezel, or at the panel's bottom).
+// Whether the chance of rain is shown (a pill on the bottom bezel, or in the status row).
 static bool rain_shown(void) { return s_settings.show_rain && s_weather.rain > 1 && weather_valid(); }
 
 // The bottom line of something `h` px tall in the bottom row, centred between the divider line
-// and the bottom of the LCD (with no bottom bar, of the screen, or of the space above the chance of
-// rain).
+// and the bottom of the LCD (with no bottom bar, of the screen).
 static int row3_base(int h) {
-  const int top = ROW3_LINE_Y + 2;
-  const int bottom = !panel_bar() ? LCD_Y + LCD_H - 1 : rain_shown() ? PBL_DISPLAY_HEIGHT - BEZEL_H - 1 : PBL_DISPLAY_HEIGHT - 1;
+  const int top = ROW3_LINE_Y + 2, bottom = panel_bar() ? PBL_DISPLAY_HEIGHT - 1 : LCD_Y + LCD_H - 1;
   return (top + bottom + 1) / 2 + h / 2;
 }
 
@@ -1889,9 +1894,9 @@ static bool draw_rain_pill(GContext *ctx) {
   enum { DROP_W = 7, PAD = 5, GAP = 3, H = 17, R = 5 };
   const int tw = bezel_text_width(BG_SMALL, text), w = PAD + DROP_W + GAP + tw + PAD;
   // In the middle of the bezel (below the Center tab edge's raised middle).
-  // (With no bottom bar, at the bottom of the panel, centred on it.)
-  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB && !panel_bar() ? 3 : 0);
-  const int x = panel_bar() ? (LCD_X + ROW3_DIV_X - w) / 2 : (PBL_DISPLAY_WIDTH - w) / 2, y = top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
+  // (With no bottom bar, in the middle of the status row.)
+  const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
+  const int x = (PBL_DISPLAY_WIDTH - w) / 2, y = panel_bar() ? STATUS_MID - H / 2 : top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
   // Its text as on a lit indicator pill: black, except in a pill darker than dark gray, where it is
   // the case's colour, or white on a dark case.
   const GColor pill = s_col[COL_LABEL], bg = s_col[COL_CASE];
@@ -1910,19 +1915,27 @@ static bool draw_rain_pill(GContext *ctx) {
   return true;
 }
 
-static int battery_top(void);
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
 static void draw_bottom_bezel(GContext *ctx) {
   static const char *const HEART[] = {
     "..###...###..", ".#####.#####.", "#############", "#############", "#############",
     ".###########.", "..#########..", "...#######...", "....#####....", ".....###.....", "......#......",
   };
-  if (!panel_bar()) {  // (with no bottom bar, no heart rate)
+  char hr_text[12];
+  if (s_hr > 0) snprintf(hr_text, sizeof(hr_text), "%d", s_hr);
+  else snprintf(hr_text, sizeof(hr_text), "--");
+  if (!panel_bar()) {
     draw_icon(ctx, 12, BOTTOM_CAP_Y + 1, HEART, ARRAY_LENGTH(HEART), s_col[COL_BADGE]);
-    char hr_text[12];
-    if (s_hr > 0) snprintf(hr_text, sizeof(hr_text), "%d", s_hr);
-    else snprintf(hr_text, sizeof(hr_text), "--");
     draw_bezel_text(ctx, BAR_BOTTOM, BG_NORMAL, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
+  } else {  // in the status row, on the left (the heart in its colour, unless that's the LCD's)
+    const GColor heart = s_col[COL_BADGE].argb == s_lcd.argb ? s_col[COL_DATE] : s_col[COL_BADGE];
+    const int cap = BEZEL_CAP[BG_NORMAL];
+    draw_icon(ctx, 4, STATUS_MID - (int)ARRAY_LENGTH(HEART) / 2, HEART, ARRAY_LENGTH(HEART), heart);
+    if ((s_fb = graphics_capture_frame_buffer(ctx))) {
+      bezel_draw_text_on(BG_NORMAL, hr_text, 21, STATUS_MID - cap / 2, s_col[COL_DATE], s_lcd, DENSITY_FULL);
+      graphics_release_frame_buffer(ctx, s_fb);
+      s_fb = NULL;
+    }
   }
   // While rain is possible in the next hour, the chance of rain in the middle.
   draw_rain_pill(ctx);
@@ -1931,9 +1944,9 @@ static void draw_bottom_bezel(GContext *ctx) {
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
-  // With no bottom bar, they're on the LCD right of the panel instead (in the battery's ink where
-  // their own colour is the LCD's): Bluetooth left of the % over the battery, the PM pill centred
-  // under it, its letters in the LCD's colour.
+  // With no bottom bar, they're at the status row's right instead, Bluetooth right-aligned with the
+  // time (in the battery's ink where their own colour is the LCD's), the PM pill's letters in the
+  // LCD's colour.
   const bool lcd = panel_bar();
   const GColor under = lcd ? s_lcd : s_col[COL_CASE];
   GColor bt_c = s_col[COL_BT], pm = s_col[COL_PM];
@@ -1942,13 +1955,12 @@ static void draw_bottom_bezel(GContext *ctx) {
   const bool show_pm = !is_24h() && s_now.tm_hour >= 12;
   const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
   const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
-  const int pct_mid = battery_top() - 7 - cap + cap / 2;  // (the % sign's middle row)
-  const int bt_x = lcd ? BAR_COL_X + 4 : PBL_DISPLAY_WIDTH - 12 - 9, bt_mid = lcd ? pct_mid : mid;
+  const int bt_x = lcd ? TIME_RIGHT - 9 : PBL_DISPLAY_WIDTH - 12 - 9, bt_mid = lcd ? STATUS_MID : mid;
   const GColor bt = s_connected ? bt_c : mix_color(bt_c, under, 1);
   draw_icon(ctx, bt_x, bt_mid - (int)ARRAY_LENGTH(BT) / 2, BT, ARRAY_LENGTH(BT), bt);
   if (show_pm) {
     // A pill filled in PM's colour, the letters in the case's, a little before BT.
-    const int w = pill_w, h = cap + 6, x = lcd ? (BAR_COL_X + LCD_X + LCD_W - w) / 2 : bt_x - 7 - w, y = mid - h / 2;
+    const int w = pill_w, h = cap + 6, x = bt_x - 7 - w, y = bt_mid - h / 2;
     if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
     for (int yy = y; yy < y + h; yy++) {
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
