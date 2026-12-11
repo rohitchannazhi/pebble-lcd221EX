@@ -1773,16 +1773,16 @@ static void draw_bottom_bezel(GContext *ctx) {
   draw_bezel_text(ctx, BAR_BOTTOM, BG_NORMAL, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
   // While rain is possible in the next hour, the chance of rain in the middle.
   draw_rain_pill(ctx);
-  // Bluetooth on the right, as far in as the heart on the left, and in 12-hour time PM before it,
-  // each in its own colour: lit while the phone is connected (after noon), faint when not.
+  // Bluetooth on the right, as far in as the heart on the left (lit while the phone is connected,
+  // faint when not), and in 12-hour time after noon PM before it, each in its own colour.
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
   const GColor bt = s_connected ? s_col[COL_BT] : mix_color(s_col[COL_BT], s_col[COL_CASE], 1);
   const int bt_x = PBL_DISPLAY_WIDTH - 12 - 9;
   draw_icon(ctx, bt_x, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - (int)ARRAY_LENGTH(BT)) / 2, BT, ARRAY_LENGTH(BT), bt);
-  if (!is_24h()) {
-    const GColor pm = s_now.tm_hour >= 12 ? s_col[COL_PM] : mix_color(s_col[COL_PM], s_col[COL_CASE], 1);
+  if (!is_24h() && s_now.tm_hour >= 12) {
+    const GColor pm = s_col[COL_PM];
     const int pw = bezel_text_width(BG_SMALL, "PM");
     if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
     bezel_draw_text(BG_SMALL, "PM", bt_x - 6 - pw, PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - BEZEL_CAP[BG_SMALL]) / 2, pm);
