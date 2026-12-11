@@ -875,18 +875,18 @@ static void apply_backlight(void) {
 // running edge to edge, between a top and a bottom bezel of the same height (BEZEL_H rows
 // each, outside the LCD window's 2 px edges).
 #define LCD_X 0
-#define LCD_Y 24
+#define LCD_Y 0
 #define LCD_W 200
-#define LCD_H 180
-#define BEZEL_H (LCD_Y - 2)
-_Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the bezels are not the same height");
+#define LCD_H 204
+#define BEZEL_H 22
+_Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and the bezel don't fill the screen");
 
 // Row 1: weekday and day of the month (left) and the weather (right), in the rows
 // BOX_TOP..BOX_BOTTOM (the weather reaching a little lower).
 #define WEEKDAY_X 6
-#define WEEKDAY_Y 35
-#define BOX_TOP 35      // the row's top (= weekday top)
-#define BOX_BOTTOM 63   // and bottom (= weekday bottom)
+#define WEEKDAY_Y 10
+#define BOX_TOP 10      // the row's top (= weekday top)
+#define BOX_BOTTOM 38   // and bottom (= weekday bottom)
 #define LABEL_H 10      // indicator label height in rows
 
 // Row 2: the time.
@@ -894,9 +894,10 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the bezels ar
 // just above the rule, and its digits are spread across nearly the whole width: the first digit's box starts about
 // 4px from the edge. (The original's PM marker, in the empty left part of that box, is an
 // indicator here.)
-#define TIME_Y 78
-#define TIME_W 35
-#define TIME_H 70
+#define TIME_Y 56
+#define TIME_W 33
+#define TIME_H 88
+#define STEPS_W 20      // the steps scale's column, left of the time
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y 156
@@ -1163,6 +1164,47 @@ static int display_temp(int t10) {
 }
 
 // The big time.
+// A text in the bezel font standing on its side, reading upwards: its capitals' tops face left,
+// at column x, and it starts at row y (its first letter's left edge) and runs up.
+static void bezel_draw_text_up(BezelGroup g, const char *text, int x, int y, GColor ink) {
+  for (const char *p = text; *p; p++) {
+    const uint8_t *e = find_glyph(s_bezel_font, g, *p);
+    const int w = e[1], h = group_height(s_bezel_font, g), stride = (w * 2 + 7) / 8;
+    const uint8_t *bits = s_bezel_font + le16(e + 4);
+    const uint8_t shade[4] = { 0, mix_color(ink, s_lcd, 1).argb, mix_color(ink, s_lcd, 2).argb, ink.argb };
+    const int y0 = y - (int8_t)e[3];
+    for (int r = 0; r < h; r++) {
+      for (int c = 0; c < w; c++) {
+        const int level = (bits[r * stride + (c >> 2)] >> (6 - 2 * (c & 3))) & 3;
+        const int xx = x + r, yy = y0 - c;
+        if (!level || yy < 0 || yy >= PBL_DISPLAY_HEIGHT) continue;
+        GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
+        if (xx >= row.min_x && xx <= row.max_x) row.data[xx] = shade[level];
+      }
+    }
+    y -= e[2];
+  }
+}
+
+// Left of the time: a narrow scale filling up towards 10,000 steps (ticks every 1,000), and the
+// step count beside it on its side.
+#define STEPS_GOAL 10000
+static void draw_steps_scale(void) {
+  const GColor ink = s_col[COL_WEEKDAY];
+  const int top = TIME_Y + 2, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
+  const int lit = s_steps <= 0 ? 0 : s_steps >= STEPS_GOAL ? h : h * s_steps / STEPS_GOAL;
+  fill(3, top, 3, h - lit, s_ghost, true);
+  fill(3, bottom - lit, 3, lit, ink, false);
+  for (int k = 0; k <= 10; k++) fill(7, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
+  char text[12];
+  if (s_steps >= 10000) snprintf(text, sizeof(text), "%dK", s_steps / 1000);
+  else if (s_steps >= 1000) snprintf(text, sizeof(text), "%d.%dK", s_steps / 1000, s_steps % 1000 / 100);
+  else if (s_steps >= 0) snprintf(text, sizeof(text), "%d", s_steps);
+  else snprintf(text, sizeof(text), "--");
+  const int tw = bezel_text_width(BG_SMALL, text);
+  bezel_draw_text_up(BG_SMALL, text, 9, top + (h + tw) / 2, ink);
+}
+
 static void draw_time(void) {
   bool is24 = is_24h();
   int hour = s_now.tm_hour;
@@ -1172,11 +1214,9 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  static const int X[4] = { 6, 49, 108, 153 };
-  const int colon_x = 93;
-  // The font styles' glyphs sit FONT_TIME_DX right of the boxes' centres, which centres the time
-  // on the screen.
-  enum { FONT_TIME_DX = 3 };
+  static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 97, STEPS_W + 138 };
+  const int colon_x = STEPS_W + 83;
+  enum { FONT_TIME_DX = 0 };
   // (PM is an indicator: see draw_indicators.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
   // 12-hour: the first digit is blank or a 1 (or with the leading zero, 0 or 1). 24-hour: the
@@ -1821,6 +1861,7 @@ static void draw_lcd(void) {
   draw_month_day();
   use_digits(AREA_TIME);
   draw_time();
+  draw_steps_scale();
   use_digits(AREA_OTHER);
   draw_rules();
   draw_temperature_range();
@@ -1946,9 +1987,18 @@ static void draw_bottom_bezel(GContext *ctx) {
   const BezelGroup g = bezel_fits(BG_NORMAL, s_settings.bezel_label, 120) ? BG_NORMAL : BG_SMALL;
   draw_bezel_text(ctx, BAR_BOTTOM, g, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
   // The label, or while rain is possible in the next hour the chance of rain in its place.
-  if (!draw_rain_pill(ctx)) {
+  int label_left = draw_rain_pill(ctx) ? 190 - 46 : 0;
+  if (!label_left) {
     draw_bezel_text(ctx, BAR_BOTTOM, g, s_settings.bezel_label, 70, 120, GTextAlignmentRight, s_col[COL_LABEL]);
+    label_left = 190 - bezel_width(g, s_settings.bezel_label, 120);
   }
+  // The battery in the middle: its icon and level, centred between the heart rate and the label.
+  char pct[6];
+  snprintf(pct, sizeof(pct), "%d", s_battery.charge_percent);
+  const int left = 30 + bezel_width(g, hr_text, 40), bw = 20 + 4 + bezel_width(BG_SMALL, pct, 40);
+  const int bx = (left + label_left - bw) / 2;
+  draw_battery_icon(ctx, bx, BOTTOM_CAP_Y + 1, s_col[COL_HEART]);
+  draw_bezel_text(ctx, BAR_BOTTOM, BG_SMALL, pct, bx + 24, 40, GTextAlignmentLeft, s_col[COL_HEART]);
 }
 
 #define INDICATORS 2  // BT and (in 12-hour time) PM
@@ -2201,7 +2251,6 @@ static void canvas_update(Layer *layer, GContext *ctx) {
 
   // Text goes through the regular text API, so it comes after the framebuffer
   // is released.
-  draw_top_bezel(ctx);
   draw_bottom_bezel(ctx);
   draw_indicators(ctx);
 }
