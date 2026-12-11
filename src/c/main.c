@@ -897,7 +897,7 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // Bluetooth go in a status row on the LCD between the weekday's row and the time.
 #define NO_BAR (s_settings.weather_panel == 3)  // (PANEL_BAR)
 #define BAR_GAIN (BEZEL_H + 2)
-#define TIME_Y (56 + (NO_BAR ? BAR_GAIN : 0))
+#define TIME_Y (56 + (NO_BAR ? BAR_GAIN + 8 : 0))  // (with no bar, 8 px closer to the panel)
 #define TIME_W 35
 #define TIME_H 74
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
