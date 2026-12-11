@@ -1786,6 +1786,40 @@ static void draw_weather_panel(void) {
   }
 }
 
+// One display level lighter (+1) or darker (-1) in each channel.
+static GColor shift_level(GColor c, int d) {
+  uint8_t v = c.argb & 0xC0;
+  for (int sh = 0; sh < 6; sh += 2) {
+    int l = ((c.argb >> sh) & 3) + d;
+    v |= (uint8_t)((l < 0 ? 0 : l > 3 ? 3 : l) << sh);
+  }
+  return (GColor){ .argb = v };
+}
+static void panel_px(int x, int y, GColor c) {
+  GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+  const uint8_t v = row.data[x];
+  if (v == s_col[COL_CASE].argb || v == bezel_dot_color().argb) row.data[x] = c.argb;
+}
+// With the panel part of the bottom bar, a bevel: a highlight (a level lighter) just inside its lit
+// edges (the tip, the top line and the arm), and a shade (a level darker) just inside the divider
+// and its foot.
+static void draw_panel_bevel(void) {
+  if (s_settings.weather_panel != PANEL_BAR) return;
+  const GColor cc = s_col[COL_CASE], hl = shift_level(cc, 1), sh = shift_level(cc, -1);
+  const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12, yb = LCD_Y + LCD_H - 1;
+  const int yt = y0 + panel_tab_dip(7);
+  for (int i = 2; i <= 4; i++) panel_px(8 - i, yt + i, hl);
+  for (int x = 7; x < xd - arm; x++) {
+    const int d = panel_tab_dip(x) > panel_tab_dip(x - 1) ? panel_tab_dip(x) : panel_tab_dip(x - 1);
+    panel_px(x, y0 + d + 2, hl);
+  }
+  for (int i = 2; i < arm; i++) panel_px(xd - arm + i - 1, y0 + i, hl);
+  for (int y = y0 + arm; y <= yb + 2; y++) {
+    const int x = xd + (y > yb - PANEL_FOOT ? y - (yb - PANEL_FOOT) : 0);
+    panel_px(x - 1, y, sh);
+  }
+}
+
 // Everything on the white LCD panel, drawn straight into the framebuffer.
 static void draw_lcd(void) {
   draw_lcd_edges();
@@ -1805,6 +1839,7 @@ static void draw_lcd(void) {
   use_digits(AREA_OTHER);
   draw_weather_panel();
   draw_rules();
+  draw_panel_bevel();
   // (a font's edges blend into a shaded panel; on the bezel, the numbers are in its text colour,
   // and fade into the case)
   const bool bar = s_settings.weather_panel == PANEL_BAR;
