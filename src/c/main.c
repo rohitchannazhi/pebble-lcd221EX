@@ -327,7 +327,7 @@ static bool s_matrix;  // dot-matrix digits instead of segments
 
 // A dotted or hollow shape is first drawn into this mask (the biggest is a time digit's segment).
 #define MASK_W 48
-#define MASK_H 72
+#define MASK_H 80
 static uint8_t s_mask[MASK_H][MASK_W];
 
 // Fills a polygon given in 0..1000 coordinates (snapped: up to 8 points), scaled into the box
@@ -890,6 +890,7 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 #define TIME_Y 56
 #define TIME_W 35
 #define TIME_H 74
+_Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
 #define STEPS_W 15      // the steps column, left of the time
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
