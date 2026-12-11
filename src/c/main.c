@@ -703,20 +703,6 @@ static void font_draw_text(FontGroup g, const char *text, int x, int w, int base
   }
 }
 
-// The columns a text's ink reaches, from where font_draw_text starts it: [*l, *r).
-static void font_ink_extent(FontGroup g, const char *text, int *l, int *r) {
-  int x = 0;
-  *l = 1 << 14, *r = -(1 << 14);
-  for (const char *p = text; *p; p++) {
-    const uint8_t *e = font_glyph(g, *p);
-    if (!e) continue;
-    if (x + (int8_t)e[3] < *l) *l = x + (int8_t)e[3];
-    if (x + (int8_t)e[3] + e[1] > *r) *r = x + (int8_t)e[3] + e[1];
-    x += e[2];
-  }
-  if (*l > *r) *l = *r = 0;
-}
-
 // One glyph whose ink is centred on cx (the time's digits, each in its own box).
 static void font_draw_centered(FontGroup g, char ch, int cx, int baseline, GColor ink) {
   const uint8_t *e = font_glyph(g, ch);
@@ -1474,14 +1460,46 @@ static void draw_range_divider(int x, int top, int bottom) {
   }
 }
 
+// Measuring what was drawn (the battery lines up with the time's and the range digits' ink): a
+// signature of each column (or row) of a rectangle, compared before and after drawing.
+#define SIG_MAX 100
+static void rect_sigs(int x0, int y0, int w, int h, bool cols, uint32_t *out) {
+  const int n = cols ? w : h;
+  for (int i = 0; i < n && i < SIG_MAX; i++) out[i] = 2166136261u;
+  for (int y = y0; y < y0 + h; y++) {
+    if (y < 0 || y >= PBL_DISPLAY_HEIGHT) continue;
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    for (int x = x0; x < x0 + w; x++) {
+      const int i = cols ? x - x0 : y - y0;
+      if (i >= SIG_MAX || x < row.min_x || x > row.max_x) continue;
+      out[i] = (out[i] ^ row.data[x]) * 16777619u;
+    }
+  }
+}
+// The last index whose signature changed, or -1.
+static int last_changed(const uint32_t *before, const uint32_t *after, int n) {
+  for (int i = (n < SIG_MAX ? n : SIG_MAX) - 1; i >= 0; i--) if (before[i] != after[i]) return i;
+  return -1;
+}
+static int s_time_ink_right = -1;    // the time's ink's right edge (exclusive), or -1
+static int s_range_ink_bottom = -1;  // the low / high / feels-like ink's bottom row, or -1
+#define TIME_SIG_X 100
+
 static void draw_temperature_range(void) {
   const bool valid = range_valid(), feels_valid = weather_valid() && s_weather.has_feels;
   const int lo = s_weather.temp_min, hi = s_weather.temp_max, feels = s_weather.feels;
   const int w = font_active() ? RANGE_DIGIT_W : range_digit_w(lo, hi, feels, valid, feels_valid);
   const FontGroup g = font_active() ? range_group(lo, hi, feels, valid, feels_valid) : FG_RANGE;
+  // (and where their ink ends at the bottom: the battery stands on the same row)
+  static uint32_t sa[SIG_MAX], sb[SIG_MAX];
+  const int sy = ROW3_LINE_Y, sh = PBL_DISPLAY_HEIGHT - ROW3_LINE_Y;
+  rect_sigs(LCD_X, sy, ROW3_DIV_X - LCD_X, sh, false, sa);
   draw_range_value(RANGE_LOW_X, lo, valid, RANGE_LOW, w, g, s_col[COL_DATE]);
   draw_range_value(RANGE_HIGH_X, hi, valid, RANGE_HIGH, w, g, s_col[COL_DATE]);
   draw_range_value(RANGE_FEELS_X, feels, feels_valid, RANGE_FEELS, w, g, s_col[COL_DATE]);
+  rect_sigs(LCD_X, sy, ROW3_DIV_X - LCD_X, sh, false, sb);
+  const int last = last_changed(sa, sb, sh);
+  s_range_ink_bottom = last < 0 ? -1 : sy + last;
   const int h = font_active() ? font_height(FG_RANGE) : range_digit_h(w);
   const int dh = h > RANGE_DIGIT_H ? h : RANGE_DIGIT_H, base = row3_base(dh);
   draw_range_divider(RANGE_DIV_X, base - dh - 2, base + 1);
@@ -1859,7 +1877,15 @@ static void draw_lcd(void) {
   }
   draw_month_day();
   use_digits(AREA_TIME);
-  draw_time();
+  {  // (and where its ink ends on the right)
+    static uint32_t a[SIG_MAX], b[SIG_MAX];
+    const int y0 = TIME_Y - 4, h = TIME_H + 8, w = LCD_X + LCD_W - TIME_SIG_X;
+    rect_sigs(TIME_SIG_X, y0, w, h, true, a);
+    draw_time();
+    rect_sigs(TIME_SIG_X, y0, w, h, true, b);
+    const int i = last_changed(a, b, w);
+    s_time_ink_right = i < 0 ? -1 : TIME_SIG_X + i + 1;
+  }
   draw_steps();
   use_digits(AREA_OTHER);
   draw_weather_panel();
@@ -2025,40 +2051,158 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
-// The low / high / feels-like digits' height (as draw_temperature_range sizes them).
-static int range_digits_h(void) {
-  const bool valid = range_valid(), feels_valid = weather_valid() && s_weather.has_feels;
-  const int lo = s_weather.temp_min, hi = s_weather.temp_max, feels = s_weather.feels;
-  if (font_active()) return font_height(range_group(lo, hi, feels, valid, feels_valid));
-  return range_digit_h(range_digit_w(lo, hi, feels, valid, feels_valid));
+#define BATTERY_GAP 6  // the battery's least distance from the divider (and the screen's edge)
+// A rectangle of the framebuffer, kept while the battery is tried out on the LCD's background.
+#define SAVE_X 110
+#define SAVE_W (LCD_X + LCD_W - SAVE_X)
+#define SAVE_H 58
+static uint8_t s_save[SAVE_H][SAVE_W];
+static void save_rect(int y0, bool restore) {
+  for (int r = 0; r < SAVE_H; r++) {
+    const int y = y0 + r;
+    if (y < 0 || y >= PBL_DISPLAY_HEIGHT) continue;
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    for (int c = 0; c < SAVE_W; c++) {
+      const int x = SAVE_X + c;
+      if (x < row.min_x || x > row.max_x) continue;
+      if (restore) row.data[x] = s_save[r][c];
+      else s_save[r][c] = row.data[x], row.data[x] = s_lcd.argb;
+    }
+  }
+}
+// The ink drawn since save_rect (what isn't the LCD's background): its box, or false if none.
+static bool saved_ink(int y0, int *l, int *t, int *r, int *b) {
+  *l = *t = 1 << 14, *r = *b = -1;
+  for (int rr = 0; rr < SAVE_H; rr++) {
+    const int y = y0 + rr;
+    if (y < 0 || y >= PBL_DISPLAY_HEIGHT) continue;
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    for (int c = 0; c < SAVE_W; c++) {
+      const int x = SAVE_X + c;
+      if (x < row.min_x || x > row.max_x || row.data[x] == s_lcd.argb) continue;
+      if (x < *l) *l = x;
+      if (x > *r) *r = x;
+      if (y < *t) *t = y;
+      if (y > *b) *b = y;
+    }
+  }
+  return *r >= 0;
+}
+
+// A font glyph's inked columns, from its bitmap's left: [*l, *r], or false if blank.
+static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
+  const int w = e[1], h = font_height(g), stride = (w * 2 + 7) / 8;
+  const uint8_t *bits = s_font + le16(e + 4);
+  *l = w, *r = -1;
+  for (int row = 0; row < h; row++)
+    for (int c = 0; c < w; c++)
+      if ((bits[row * stride + (c >> 2)] >> (6 - 2 * (c & 3))) & 3) {
+        if (c < *l) *l = c;
+        if (c > *r) *r = c;
+      }
+  return *r >= 0;
+}
+
+// The battery's digits at a size (a font group, or the 7-segment digits' width). With `tight`
+// (fonts), each glyph's ink 2 px after the last one's, instead of by their advances.
+static void draw_battery_digits(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base,
+                                GColor ink) {
+  if (!font) {
+    draw_number(x, base - range_digit_h(w), w, range_digit_h(w), text, ink);
+    return;
+  }
+  int ink_end = 1 << 14;  // the last glyph's ink's right edge (exclusive)
+  for (const char *p = text; *p; p++) {
+    const uint8_t *e = font_glyph(g, *p);
+    if (!e) continue;
+    int gl, gr;
+    if (tight && ink_end < (1 << 14) && glyph_ink(g, e, &gl, &gr)) x = ink_end + 2 - gl - (int8_t)e[3];
+    draw_glyph(g, e, x + (int8_t)e[3], base - font_height(g), ink, DENSITY_FULL);
+    if (glyph_ink(g, e, &gl, &gr)) ink_end = x + (int8_t)e[3] + gr + 1;
+    x += e[2];
+  }
+}
+
+// A try-out on the LCD's background in the saved rectangle: the ink's box, wiped again after.
+typedef struct { int l, t, r, b; bool any; } InkBox;
+static InkBox try_battery(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base, int y0,
+                          GColor ink) {
+  InkBox k;
+  save_rect(y0, false);
+  draw_battery_digits(text, font, g, w, tight, x, base, ink);
+  k.any = saved_ink(y0, &k.l, &k.t, &k.r, &k.b);
+  save_rect(y0, true);
+  return k;
 }
 
 static void draw_battery(GContext *ctx) {
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
-  // like theirs, standing on the same line as theirs, with a small % over them, both ending where
-  // the time's ink does (measured by the ink, not the glyph boxes).
+  // like theirs, with a small % over them. Placed by their ink, as drawn (tried out, measured and
+  // wiped, then drawn in place): the digits' bottom on the low / high / feels-like digits' bottom
+  // row; the digits' and the %'s right edges on the time's; and at least BATTERY_GAP px clear of
+  // the divider. The largest size that fits that way (in a font, also with its glyphs set closer,
+  // by their ink); if none does (100% in a wide font), the largest that fits further right, still
+  // BATTERY_GAP px clear of the screen's edge; failing that, the smallest, set closer, centred in the space.
   const GColor ink = s_col[COL_DATE];
-  const int pct = s_battery.charge_percent;
   char text[6];
-  snprintf(text, sizeof(text), "%d", pct);
+  snprintf(text, sizeof(text), "%d", s_battery.charge_percent);
   const bool font = font_active();
-  const int w = RANGE_DIGIT_W, h = font ? font_height(FG_RANGE) : RANGE_DIGIT_H;
-  const int tw = font ? font_text_width(FG_RANGE, text) : number_width(text, w);
-  // The time's right ink edge (exclusive): its last digit box's, or in a font a 0 centred there.
-  int right = TIME_RIGHT;
-  if (font) {
-    const uint8_t *e = font_glyph(FG_TIME, '0');
-    if (e) right = TIME_RIGHT - TIME_W / 2 - e[1] / 2 + e[1];
-  }
-  int il = 0, ir = tw;  // the digits' ink, from where they're drawn
-  if (font) font_ink_extent(FG_RANGE, text, &il, &ir);
-  const int x = right - ir, base = row3_base(range_digits_h());  // (the range digits' bottom line)
-  const uint8_t *pe = find_glyph(s_bezel_font, BG_SMALL, '%');
-  const int pct_ink = pe ? (int8_t)pe[3] + pe[1] : bezel_text_width(BG_SMALL, "%");
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  if (font) font_draw_text(FG_RANGE, text, x, 0, base, ALIGN_LEFT, ink, DENSITY_FULL);
-  else draw_number(x, base - h, w, h, text, ink);
-  bezel_draw_text_on(BG_SMALL, "%", right - pct_ink, base - h - 7 - BEZEL_CAP[BG_SMALL], ink, s_lcd, DENSITY_FULL);
+  const int right = s_time_ink_right > 0 ? s_time_ink_right - 1 : TIME_RIGHT - 1;  // (inclusive)
+  const int bottom = s_range_ink_bottom > 0 ? s_range_ink_bottom : row3_base(RANGE_DIGIT_H) - 1;
+  const int min_left = ROW3_DIV_X + 2 + BATTERY_GAP, max_right = LCD_X + LCD_W - 1 - BATTERY_GAP;
+  const int y0 = ROW3_LINE_Y;  // the saved rows: the panel's
+  const int px = SAVE_X + 2, pbase = y0 + SAVE_H - 4;  // where it's tried out
+  // The sizes, largest first: the font groups with digits, or the 7-segment widths.
+  static const FontGroup GROUPS[] = { FG_RANGE, FG_DATE, FG_WEEKDAY };
+  const int sizes = font ? (int)ARRAY_LENGTH(GROUPS) : RANGE_DIGIT_W - 7 + 1;
+  int size = -1;
+  bool tight = false;
+  InkBox k = { 0 };
+  for (int pass = 0; pass < 3 && size < 0; pass++) {
+    const int room = pass == 0 ? right - min_left : max_right - min_left;
+    for (int i = pass == 2 ? sizes - 1 : 0; i < sizes && size < 0; i++) {
+      for (int t = 0; t <= (font ? 1 : 0); t++) {
+        k = try_battery(text, font, GROUPS[font ? i : 0], RANGE_DIGIT_W - (font ? 0 : i), t, px, pbase, y0, ink);
+        if (!k.any) break;
+        if (k.r - k.l <= room || (pass == 2 && t == (font ? 1 : 0))) { size = i, tight = t; break; }
+      }
+    }
+  }
+  if (size < 0 || !k.any) {
+    graphics_release_frame_buffer(ctx, s_fb);
+    s_fb = NULL;
+    return;
+  }
+  const int w = RANGE_DIGIT_W - (font ? 0 : size);
+  // Too wide even so (100 in a wide font): FULL, in the font's small capitals, instead (no %).
+  FontGroup g = GROUPS[font ? size : 0];
+  bool full = false;
+  if (font && k.r - k.l > max_right - min_left) {
+    const InkBox kf = try_battery("FULL", font, FG_LABEL, 0, false, px, pbase, y0, ink);
+    if (kf.any && kf.r - kf.l <= max_right - min_left) k = kf, g = FG_LABEL, tight = false, full = true;
+  }
+  // Right-aligned with the time, or as little further right as it needs.
+  const int kw = k.r - k.l, x_right = right - kw >= min_left ? right : min_left + kw;
+  // (Tried again where it goes: dotted digits' dots fall on a grid, so their ink can move a pixel.)
+  int fx = px + x_right - k.r, fbase = pbase + bottom - k.b;
+  const char *const shown = full ? "FULL" : text;
+  const InkBox k2 = try_battery(shown, font, g, w, tight, fx, fbase, y0, ink);
+  if (k2.any) fx += x_right - k2.r, fbase += bottom - k2.b, k = k2, k.t += bottom - k2.b;
+  else k.t += bottom - k.b;
+  draw_battery_digits(shown, font, g, w, tight, fx, fbase, ink);
+  if (full) {
+    graphics_release_frame_buffer(ctx, s_fb);
+    s_fb = NULL;
+    return;
+  }
+  // The %: tried out the same way, then right-aligned with the digits, 5 px over them.
+  save_rect(y0, false);
+  bezel_draw_text_on(BG_SMALL, "%", px, y0 + 2, ink, s_lcd, DENSITY_FULL);
+  int pl, pt, pr, pb;
+  const bool any = saved_ink(y0, &pl, &pt, &pr, &pb);
+  save_rect(y0, true);
+  if (any) bezel_draw_text_on(BG_SMALL, "%", px + x_right - pr, y0 + 2 + (k.t - 5) - pb, ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
