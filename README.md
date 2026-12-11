@@ -22,7 +22,7 @@ Version 1.4.0. Pebble Time 2 only (platform `emery`, 200x228 screen). Built and 
 | Time | Large 7-segment digits. During Quiet Time the colon is a line. There is no top bezel: the LCD reaches the top of the screen |
 | Low / high / feels like | Today's low and high temperature and the feels-like temperature (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in) side by side, each after a mark (fading chevrons and a thermometer, triangles and a small thermometer, or LO / HI / FL) with dividers between them |
 | Battery | Right of the low / high / feels-like, under the time (no box): the watch's battery level in big digits like theirs, with a small `%` over them |
-| Bottom bezel | A heart and your latest heart rate on the left; on the right Bluetooth (lit while the phone is connected, faint when not) and, in 12-hour time, a **PM** pill before it after noon; in the middle the chance of rain while rain is likely |
+| Bottom bezel | A heart and your latest heart rate on the left; on the right a struck-through Bluetooth icon only while the phone is disconnected and, in 12-hour time, a **PM** pill after noon; in the middle the chance of rain while rain is likely. With the weather panel part of the bottom bar there is no bottom bar: these go in a status row under the weekday |
 
 Notes:
 

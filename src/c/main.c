@@ -1942,8 +1942,9 @@ static void draw_bottom_bezel(GContext *ctx) {
   }
   // While rain is possible in the next hour, the chance of rain in the middle.
   draw_rain_pill(ctx);
-  // Bluetooth on the right, as far in as the heart on the left (lit while the phone is connected,
-  // faint when not), and in 12-hour time after noon a PM pill before it, each in its own colour.
+  // Bluetooth on the right, as far in as the heart on the left, only while the phone is not
+  // connected (struck through), and in 12-hour time after noon a PM pill before it (or in its
+  // place), each in its own colour.
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
@@ -1959,11 +1960,23 @@ static void draw_bottom_bezel(GContext *ctx) {
   const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
   const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
   const int bt_x = lcd ? TIME_RIGHT - 9 : PBL_DISPLAY_WIDTH - 12 - 9, bt_mid = lcd ? STATUS_MID : mid;
-  const GColor bt = s_connected ? bt_c : mix_color(bt_c, under, 1);
-  draw_icon(ctx, bt_x, bt_mid - (int)ARRAY_LENGTH(BT) / 2, BT, ARRAY_LENGTH(BT), bt);
+  if (!s_connected) {
+    const int top = bt_mid - (int)ARRAY_LENGTH(BT) / 2;
+    draw_icon(ctx, bt_x, top, BT, ARRAY_LENGTH(BT), bt_c);
+    // The strike: a 2 px diagonal from top left to bottom right, with a 1 px gap around it.
+    for (int i = 0; i < (int)ARRAY_LENGTH(BT); i++) {
+      const int x = bt_x - 2 + i;
+      graphics_context_set_fill_color(ctx, under);
+      graphics_fill_rect(ctx, GRect(x - 1, top + i, 4, 1), 0, GCornerNone);
+    }
+    for (int i = 0; i < (int)ARRAY_LENGTH(BT); i++) {
+      graphics_context_set_fill_color(ctx, bt_c);
+      graphics_fill_rect(ctx, GRect(bt_x - 2 + i, top + i, 2, 1), 0, GCornerNone);
+    }
+  }
   if (show_pm) {
     // A pill filled in PM's colour, the letters in the case's, a little before BT.
-    const int w = pill_w, h = cap + 6, x = bt_x - 7 - w, y = bt_mid - h / 2;
+    const int w = pill_w, h = cap + 6, x = s_connected ? bt_x + 9 - w : bt_x - 7 - w, y = bt_mid - h / 2;
     if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
     for (int yy = y; yy < y + h; yy++) {
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
