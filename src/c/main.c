@@ -898,7 +898,7 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 #define TIME_Y 60
 #define TIME_W 35
 #define TIME_H 84
-#define STEPS_W 12      // the steps scale's column, left of the time
+#define STEPS_W 15      // the steps column, left of the time
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y 156
@@ -1197,7 +1197,7 @@ static void steps_text(char *text, size_t n) {
 
 // The top row's left: the step count in the top-left corner, the weekday after it.
 #define STEPS_X 3
-int s_layout_variant;  // PREVIEW ONLY: 0, the step count in the top row; 1, above the scale
+int s_layout_variant;  // PREVIEW ONLY: 0, the step count in the top row; 1, above the scale; 2, on its side above it
 static int weekday_x(void) {
   if (s_layout_variant) return 6;
   char text[12];
@@ -1211,13 +1211,19 @@ static int weekday_x(void) {
 static void draw_steps_scale(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
-  const int top = s_layout_variant ? TIME_Y + 2 : BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
+  char text[12];
+  steps_text(text, sizeof(text));
+  const int tw = bezel_text_width(BG_NORMAL, text);
+  const int top0 = s_layout_variant == 2 ? BOX_TOP + WX_H + 6 + tw + 6 : s_layout_variant ? TIME_Y + 2 : BOX_TOP + WX_H + 6;
+  const int top = top0, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
   fill(3, top, 3, h - lit, s_ghost, true);
   fill(3, bottom - lit, 3, lit, ink, false);
   for (int k = 0; k <= 10; k++) fill(7, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
-  char text[12];
-  steps_text(text, sizeof(text));
+  if (s_layout_variant == 2) {  // on its side, reading up, over the scale
+    bezel_draw_text_up(BG_NORMAL, text, 1, top - 6, ink);
+    return;
+  }
   const int cap = s_layout_variant ? TIME_Y - 3 - BEZEL_CAP[BG_NORMAL]
                                    : BOX_TOP + (BOX_BOTTOM - BOX_TOP - BEZEL_CAP[BG_NORMAL]) / 2;
   bezel_draw_text_on(BG_NORMAL, text, STEPS_X, cap, ink, s_lcd, DENSITY_FULL);
@@ -1232,8 +1238,8 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  static const int X[4] = { STEPS_W + 2, STEPS_W + 43, STEPS_W + 100, STEPS_W + 143 };
-  const int colon_x = STEPS_W + 86;
+  static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, STEPS_W + 140 };
+  const int colon_x = STEPS_W + 85;
   enum { FONT_TIME_DX = 0 };
   // (PM is an indicator: see draw_indicators.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
