@@ -65,8 +65,6 @@ enum { EDGE_MATCH = 0, EDGE_TAB = 1, EDGE_NOTCHED = 2, EDGE_COUNT };
 // What marks today's low and high: fading chevrons (MARKS_TALL), triangles, or LO / HI.
 enum { MARKS_TALL = 0, MARKS_TRIANGLES = 1, MARKS_LOHI = 2, MARKS_COUNT };
 
-// Indicator styles: a pill per indicator, only the active ones, or icons.
-enum { IND_PILLS = 0, IND_ACTIVE = 1, IND_ICONS = 2, IND_COUNT };
 
 // Everything the settings page controls, grouped and ordered like the page itself
 // (config.js). Saved with persist_write_data: bump SETTINGS_KEY when it changes.
@@ -78,19 +76,20 @@ typedef struct {
   uint8_t range_marks;         // MARKS_TALL, MARKS_TRIANGLES or MARKS_LOHI: what marks the low and the high
   uint8_t temp_unit;           // UNIT_AUTO follows the watch's measurement system
   // Top bezel
-  bool show_battery;           // top-left: battery level, else top_left
-  char top_left[20];           // top-left text when the battery level is off, upper-cased
-  bool show_steps;             // top-right: step count, else top_right
-  char top_right[20];          // top-right text when the step count is off, upper-cased
+  // (The top bezel's, gone: kept so older saves still line up.)
+  bool unused_show_battery;
+  char unused_top_left[20];
+  bool unused_show_steps;
+  char unused_top_right[20];
   // Bottom bezel
-  char bezel_label[16];        // printed on the bottom bezel, upper-cased
+  char unused_bezel_label[16];  // (was the bottom bezel's text label)
   // Appearance
   bool silver;                 // silver case instead of black (unless case_custom)
   bool inverted;               // light digits on a dark LCD
   uint8_t digit_style;         // DIGITS_SEGMENT, or one of the pre-rendered fonts
   uint8_t line_style;          // LINES_SOLID, ... (the dividers in the bottom part of the LCD)
   uint8_t edge_style;          // EDGE_MATCH (the divider style's edge) or one of the window edge styles
-  uint8_t indicator_style;     // IND_PILLS, IND_ACTIVE or IND_ICONS
+  uint8_t unused_indicator_style;  // (was pills, active only or icons for BT and PM)
   bool ghosts;                 // show faint unlit segments
   uint32_t backlight;          // 0xRRGGBB tint, BACKLIGHT_SYSTEM, or BACKLIGHT_CUSTOM
   uint32_t backlight_custom;   // 0xRRGGBB, from the settings page's colour picker
@@ -131,9 +130,9 @@ enum { WX_NONE = 0, WX_SUN, WX_MOON, WX_PARTLY, WX_PARTLY_NIGHT, WX_CLOUD, WX_RA
 // Every part of the face whose colour can be chosen on the settings page ("Custom colors").
 // The order is the order of color_key() and COLOR_DEFAULTS below.
 typedef enum {
-  COL_CASE, COL_TOP_LEFT, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // case and what is printed on it
+  COL_CASE, COL_TOP_LEFT, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // the case and the bottom bezel (COL_TOP_*: unused)
   COL_EDGE, COL_LCD, COL_UNLIT,                                            // the LCD window
-  COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_FRAME, COL_CHG, COL_SIG, COL_MUTE: unused)
+  COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (all but COL_WEEKDAY unused)
   COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,                               // the time
   COL_DST, COL_DATE, COL_RULES, COL_RIGHT,                                 // bottom row of the LCD (COL_DST: unused)
   COL_COUNT
@@ -812,7 +811,7 @@ static bool night_now(void) {
 }
 
 // The night colours: black on a white LCD (the unlit segments white too, so not shown) in a light
-// gray case, with red minutes and heart, dark gray lines and window edge and a light blue BT.
+// gray case, with red minutes and heart, and dark gray lines and window edge.
 static void use_night_colors(void) {
   for (int i = 0; i < COL_COUNT; i++) s_col[i] = GColorBlack;
   s_col[COL_CASE] = GColorLightGray;
@@ -821,7 +820,6 @@ static void use_night_colors(void) {
   s_col[COL_UNLIT] = GColorWhite;  // no unlit segments or faint labels at night
   s_col[COL_BADGE] = GColorFromHEX(0xFF0000);
   s_col[COL_EDGE] = s_col[COL_RULES] = GColorDarkGray;
-  s_col[COL_BT] = GColorFromHEX(0x55AAFF);
 }
 
 static void apply_theme(void) {
@@ -843,7 +841,7 @@ static void apply_theme(void) {
     const GColor frame_text = is_dark(frame) ? GColorWhite : GColorBlack;
     for (int i = 0; i < COL_COUNT; i++) s_col[i] = ink;
     s_col[COL_CASE] = frame;
-    s_col[COL_TOP_LEFT] = s_col[COL_TOP_RIGHT] = s_col[COL_BADGE] = frame_text;
+    s_col[COL_BADGE] = frame_text;
     s_col[COL_HEART] = s_col[COL_LABEL] = frame_text;
     s_col[COL_EDGE] = GColorBlack;
     s_col[COL_LCD] = inv ? GColorBlack : GColorWhite;
@@ -906,9 +904,7 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
 // line up.
-#define TOP_CAP_Y ((BEZEL_H - 13) / 2)                                      // 13 px capitals
 #define BOTTOM_CAP_Y (PBL_DISPLAY_HEIGHT - BEZEL_H + (BEZEL_H - 13) / 2)
-#define TOP_RIGHT_MAX 104  // widest the top-right bezel text may be
 
 static const char *const DAYS[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
 
@@ -919,24 +915,9 @@ static void draw_text(GContext *ctx, const char *text, GRect box, GTextAlignment
 }
 
 // A bezel text is drawn in the bezel font when it has all the text's characters, at the size its
-// bezel chose (see draw_top_bezel and draw_bottom_bezel), cut with "..." if it still doesn't fit
+// bezel chose (see draw_bottom_bezel), cut with "..." if it still doesn't fit
 // its box. Otherwise it is drawn in the system font (Gothic 18 bold), which cuts it the same way.
 typedef enum { BAR_TOP, BAR_BOTTOM } Bezel;
-
-// Whether a text fits `w` px at size `g` (a system-font text always counts: it is cut anyway).
-static bool bezel_fits(BezelGroup g, const char *text, int w) {
-  return !bezel_font_has(g, text) || bezel_text_width(g, text) <= w;
-}
-
-// The width a bezel text takes (at most `w`), in whichever font it is drawn in.
-static int bezel_width(BezelGroup g, const char *text, int w) {
-  if (bezel_font_has(g, text)) {
-    const int tw = bezel_text_width(g, text);
-    return tw < w ? tw : w;
-  }
-  return graphics_text_layout_get_content_size(text, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(0, 0, w, 30),
-                                               GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft).w;
-}
 
 // A bezel text in the box x..x+w-1, centred in its bezel's height.
 static void draw_bezel_text(GContext *ctx, Bezel bar, BezelGroup g, const char *text, int x, int w,
@@ -1195,43 +1176,23 @@ static void steps_text(char *text, size_t n) {
   else snprintf(text, n, "--");
 }
 
-// The top row's left: the step count in the top-left corner, the weekday after it.
-#define STEPS_X 3
-int s_layout_variant;  // PREVIEW ONLY: 0, the step count in the top row; 1, above the scale; 2, on its side above it
-static int weekday_x(void) {
-  if (s_layout_variant == 3) return 3 + BEZEL_CAP[BG_NORMAL] + 5;  // after the count on its side
-  if (s_layout_variant) return 6;
-  char text[12];
-  steps_text(text, sizeof(text));
-  return STEPS_X + bezel_text_width(BG_NORMAL, text) + 7;
-}
-
-// Down the left of the time, under the step count: a narrow scale filling up towards the day's
-// goal (ticks every tenth, longer at half and at the goal).
+// The top-left corner: the day's step count on its side, reading up, as tall as the top row; the
+// weekday comes after it. Under it, down the left of the time, a narrow scale filling up towards
+// the day's goal (a tick every tenth, longer at half and at the goal).
 #define STEPS_GOAL_DEFAULT 10000
-static void draw_steps_scale(void) {
+static int weekday_x(void) { return 3 + BEZEL_CAP[BG_NORMAL] + 5; }
+
+static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
-  const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
   char text[12];
   steps_text(text, sizeof(text));
-  const int tw = bezel_text_width(BG_NORMAL, text);
-  const int top0 = s_layout_variant == 3 ? BOX_TOP + WX_H + 6 : s_layout_variant == 2 ? BOX_TOP + WX_H + 6 + tw + 6 : s_layout_variant ? TIME_Y + 2 : BOX_TOP + WX_H + 6;
-  const int top = top0, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
+  bezel_draw_text_up(BG_NORMAL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_NORMAL, text)) / 2, ink);
+  const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
+  const int top = BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
   fill(3, top, 3, h - lit, s_ghost, true);
   fill(3, bottom - lit, 3, lit, ink, false);
   for (int k = 0; k <= 10; k++) fill(7, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
-  if (s_layout_variant == 2) {  // on its side, reading up, over the scale
-    bezel_draw_text_up(BG_NORMAL, text, 1, top - 6, ink);
-    return;
-  }
-  if (s_layout_variant == 3) {  // on its side, reading up, in the top row before the weekday
-    bezel_draw_text_up(BG_NORMAL, text, 2, BOX_TOP + (WX_H + tw) / 2, ink);
-    return;
-  }
-  const int cap = s_layout_variant ? TIME_Y - 3 - BEZEL_CAP[BG_NORMAL]
-                                   : BOX_TOP + (BOX_BOTTOM - BOX_TOP - BEZEL_CAP[BG_NORMAL]) / 2;
-  bezel_draw_text_on(BG_NORMAL, text, STEPS_X, cap, ink, s_lcd, DENSITY_FULL);
 }
 
 static void draw_time(void) {
@@ -1246,7 +1207,7 @@ static void draw_time(void) {
   static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, STEPS_W + 140 };
   const int colon_x = STEPS_W + 85;
   enum { FONT_TIME_DX = 0 };
-  // (PM is an indicator: see draw_indicators.)
+  // (P for PM is drawn by draw_indicators.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
   // 12-hour: the first digit is blank or a 1 (or with the leading zero, 0 or 1). 24-hour: the
   // leading zero is optional.
@@ -1881,7 +1842,7 @@ static void draw_lcd(void) {
   draw_month_day();
   use_digits(AREA_TIME);
   draw_time();
-  draw_steps_scale();
+  draw_steps();
   use_digits(AREA_OTHER);
   draw_rules();
   draw_temperature_range();
@@ -1901,66 +1862,6 @@ static void draw_icon(GContext *ctx, int x, int y, const char *const *rows, int 
 
 // The battery icon: an 18x10 outline with a terminal, filled to the charge level, with a bolt
 // while charging (cut out of the fill, or drawn in the ink when the fill is too short for it).
-static void draw_battery_icon(GContext *ctx, int x, int y, GColor ink) {
-  static const char *const BOLT[] = { "..##", ".##.", "####", ".##.", "##.." };
-  const int pct = s_battery.charge_percent, fill = (14 * pct + 50) / 100;
-  graphics_context_set_stroke_color(ctx, ink);
-  graphics_draw_rect(ctx, GRect(x, y, 18, 10));
-  graphics_context_set_fill_color(ctx, ink);
-  graphics_fill_rect(ctx, GRect(x + 18, y + 3, 2, 4), 0, GCornerNone);
-  if (fill > 0) graphics_fill_rect(ctx, GRect(x + 2, y + 2, fill, 6), 0, GCornerNone);
-  if (s_battery.is_charging) draw_icon(ctx, x + 7, y + 2, BOLT, 5, fill > 6 ? s_col[COL_CASE] : ink);
-}
-
-// Top bezel: a battery icon and the level, and footprints and the step
-// count; or the custom texts when those are switched off. The right text takes the width it
-// needs (up to TOP_RIGHT_MAX) and the left text gets the rest.
-static void draw_top_bezel(GContext *ctx) {
-  static const char *const FEET[] = {  // two footprints (sole and heel), the right one ahead
-    "........###.", ".......#####", ".......#####", ".......#####", ".###...#####", "#####...###.",
-    "#####.......", "#####...###.", "#####...###.", ".###........", "............", ".###........",
-    ".###........",
-  };
-  enum { ICON_GAP = 4, BATTERY_W = 20, FEET_W = 12 };
-  char left[24], right[24];
-  if (s_settings.show_battery) {
-    snprintf(left, sizeof(left), "%d", s_battery.charge_percent);  // (the icon says it's a percentage)
-  } else {
-    snprintf(left, sizeof(left), "%s", s_settings.top_left);
-  }
-  if (!s_settings.show_steps) {
-    snprintf(right, sizeof(right), "%s", s_settings.top_right);
-  } else if (s_steps >= 10000) {  // in thousands, rounded down: 12K
-    snprintf(right, sizeof(right), "%dK", s_steps / 1000);
-  } else if (s_steps >= 1000) {  // with one decimal: 5.2K
-    snprintf(right, sizeof(right), "%d.%dK", s_steps / 1000, s_steps % 1000 / 100);
-  } else if (s_steps >= 0) {
-    snprintf(right, sizeof(right), "%d", s_steps);
-  } else {
-    snprintf(right, sizeof(right), "--");
-  }
-  // The battery level and the step count are 11 px tall, short enough to stay clear of the
-  // Center tab window edge's raised middle. The custom texts are 13 px, or both 11 px when the
-  // left one doesn't fit beside the right one.
-  const int left_x = 10 + (s_settings.show_battery ? BATTERY_W + ICON_GAP : 0);
-  BezelGroup g = BG_NORMAL, gl, gr;
-  int right_w, right_start;
-  for (;;) {
-    gl = s_settings.show_battery ? BG_SMALL : g;
-    gr = s_settings.show_steps ? BG_SMALL : g;
-    right_w = bezel_width(gr, right, TOP_RIGHT_MAX - 4) + 4;
-    if (right_w > TOP_RIGHT_MAX) right_w = TOP_RIGHT_MAX;
-    right_start = 190 - right_w - (s_settings.show_steps ? FEET_W + ICON_GAP : 0);
-    if (g == BG_SMALL || bezel_fits(gl, left, right_start - left_x - 4)) break;
-    g = BG_SMALL;
-  }
-  draw_bezel_text(ctx, BAR_TOP, gr, right, 190 - right_w, right_w, GTextAlignmentRight, s_col[COL_TOP_RIGHT]);
-  if (s_settings.show_steps) {  // the footprints just left of the number
-    draw_icon(ctx, right_start + 2, TOP_CAP_Y, FEET, ARRAY_LENGTH(FEET), s_col[COL_TOP_RIGHT]);
-  }
-  if (s_settings.show_battery) draw_battery_icon(ctx, 10, TOP_CAP_Y + 1, s_col[COL_TOP_LEFT]);
-  draw_bezel_text(ctx, BAR_TOP, gl, left, left_x, right_start - left_x - 4, GTextAlignmentLeft, s_col[COL_TOP_LEFT]);
-}
 
 // Bottom bezel: a heart and the latest heart rate, the next sunrise or sunset, and the custom label.
 // The chance of rain in the next hour on the bottom bezel, in the label's place, while it is above
@@ -2110,17 +2011,6 @@ static void draw_indicator_label(GContext *ctx, const Indicator *ind, GRect cell
              ind->on ? DENSITY_FULL : s_label_off_density);
 }
 
-// The width of an indicator label as draw_indicator_label draws it.
-static int indicator_label_width(const char *label) {
-  if (digit_style() == DIGITS_MATRIX || digit_style() == DIGITS_MATRIX_DOTTED) {
-    return 8 * (int)strlen(label) - 2;
-  }
-  if (font_active()) return font_text_width(FG_LABEL, label);
-  if (bezel_label(label, FIT_MAX_W)) return bezel_text_width(BG_LABEL, label);
-  return graphics_text_layout_get_content_size(label, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                                               GRect(0, 0, FIT_MAX_W, 30), GTextOverflowModeTrailingEllipsis,
-                                               GTextAlignmentLeft).w;
-}
 
 // Whether (px, py) is inside the rounded rectangle x, y, w, h with corner radius r.
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r) {
@@ -2132,68 +2022,7 @@ static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r) {
   return dx * dx + dy * dy <= 4 * r * r;
 }
 
-// Pills: each indicator in its own rounded outline; an active one is filled with its colour and
-// its label cut out of it, an inactive one is a faint dotted outline with a faint label.
-// The pills, one above the other in the middle of the box.
-#define PILL_W 28
-#define PILL_H 17
-#define PILL_R 4
-#define PILL_GAP_Y 4
-static void draw_indicator_pills(GContext *ctx, const Indicator *ind) {
-  const int pw = PILL_W, ph = PILL_H, pr = PILL_R;
-  int n = 0;  // BT and (in 12-hour time) PM, from the top
-  for (int i = 0; i < INDICATORS; i++) n += ind[i].label != NULL;
-  const int x = IND_X0 + (IND_W - pw) / 2, y0 = IND_Y0 + (IND_H - n * ph - (n - 1) * PILL_GAP_Y) / 2;
-  for (int i = 0; i < INDICATORS; i++) {
-    if (!ind[i].label || (!ind[i].on && !s_settings.ghosts)) continue;
-    const int y = y0 + i * (ph + PILL_GAP_Y);
-    // A lit pill's label: black, except in a pill darker than dark gray (black, navy, dark red...):
-    // there the LCD's colour, or white on a dark LCD.
-    const GColor text = pill_is_dark(ind[i].ink) ? (pill_is_dark(s_lcd) ? GColorWhite : s_lcd) : GColorBlack;
-    if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-    for (int yy = y; yy < y + ph; yy++) {
-      GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
-      for (int xx = x; xx < x + pw; xx++) {
-        if (!in_round_rect(xx, yy, x, y, pw, ph, pr)) continue;
-        if (ind[i].on) {  // filled; the label goes on top
-          row.data[xx] = ind[i].ink.argb;
-        } else if (!in_round_rect(xx, yy, x + 1, y + 1, pw - 2, ph - 2, pr - 1) &&
-                   BAYER4[yy & 3][xx & 3] < s_label_off_density) {  // the outline, in dots
-          row.data[xx] = s_ghost.argb;
-        }
-      }
-    }
-    graphics_release_frame_buffer(ctx, s_fb);
-    s_fb = NULL;
-    const GRect cell = GRect(x + 1, y + (ph - LABEL_H) / 2, pw - 2, LABEL_H);
-    if (ind[i].on) draw_label(ctx, ind[i].label, cell, ALIGN_CENTER, text, ind[i].ink, DENSITY_FULL);
-    else draw_indicator_label(ctx, &ind[i], cell, ALIGN_CENTER);
-  }
-}
-
-// Active only: the labels of the indicators that are on, right-justified one above the other,
-// the block centred in the box. Nothing is shown for the others.
-static void draw_indicator_active(GContext *ctx, const Indicator *ind) {
-  int count = 0, w = 0;  // w: the widest lit label
-  for (int i = 0; i < INDICATORS; i++) {
-    if (!ind[i].label || !ind[i].on) continue;
-    count++;
-    const int lw = indicator_label_width(ind[i].label);
-    if (lw > w) w = lw;
-  }
-  if (w > IND_W - 4) w = IND_W - 4;
-  const int x0 = IND_X0 + (IND_W - w) / 2;
-  int n = 0;
-  for (int i = 0; i < INDICATORS; i++) {
-    if (!ind[i].label || !ind[i].on) continue;
-    const int y = IND_Y0 + (IND_H - (20 * count - 8)) / 2 + 20 * n;
-    draw_indicator_label(ctx, &ind[i], GRect(x0, y, w, 12), ALIGN_RIGHT);
-    n++;
-  }
-}
-
-// Icons (double-size pixel art), in one row: Bluetooth, charging and daylight saving time (the
-// sun), with PM as a label below them in 12-hour time. Faint dots when off.
+// A small 1-bit picture at twice its size, straight into the framebuffer (`density` as draw_label).
 static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c, int density) {
   for (int r = 0; r < 2 * n; r++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y + r);
@@ -2206,24 +2035,6 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
-// Icons: Bluetooth, with PM (12-hour time) under it.
-static void draw_indicator_icons(GContext *ctx, const Indicator *ind) {
-  static const char *const BT[] = { "..#..", "..##.", "#.#.#", ".###.", "..#..", ".###.", "#.#.#", "..##.", "..#.." };
-  const bool pm = ind[1].label != NULL;
-  const int top = IND_Y0 + (pm ? (IND_H - 18 - 6 - LABEL_H) / 2 : (IND_H - 18) / 2);  // the icon's 18 rows
-  if (ind[0].on || s_settings.ghosts) {
-    if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-    draw_icon_2x(IND_X0 + (IND_W - 10) / 2, top, BT, ARRAY_LENGTH(BT), ind[0].on ? ind[0].ink : s_ghost,
-                 ind[0].on ? DENSITY_FULL : s_label_off_density);
-    graphics_release_frame_buffer(ctx, s_fb);
-    s_fb = NULL;
-  }
-  if (pm && (ind[1].on || s_settings.ghosts)) {
-    draw_indicator_label(ctx, &ind[1], GRect(IND_X0 + (IND_W - 24) / 2, top + 18 + 6, 24, LABEL_H), ALIGN_CENTER);
-  }
-}
-
-// The indicators, in the chosen style: lit (ink) when active, faint otherwise.
 static void draw_indicators(GContext *ctx) {
   // P for PM (12-hour time only): small, in the empty left part of the time's first digit box, as on
   // the original.
@@ -2320,7 +2131,7 @@ static void refresh_weather_if_needed(void) {
 static void tick_handler(struct tm *now, TimeUnits changed) {
   s_now = *now;
   if (night_now() != s_night) apply_theme();  // sunset or sunrise
-  if (s_settings.show_steps) update_steps();
+  update_steps();
   if (now->tm_min % WEATHER_REFRESH_MIN == 0) refresh_weather_if_needed();
   layer_mark_dirty(s_canvas);
 }
@@ -2393,23 +2204,6 @@ static bool parse_hex(const char *hex, uint32_t *rgb) {
   return true;
 }
 
-// Copies a settings-page text into a fixed buffer, upper-cased to match the
-// other printed text.
-static void copy_upper(char *dst, size_t size, const char *src) {
-  strncpy(dst, src, size - 1);
-  dst[size - 1] = '\0';
-  // The cut is in bytes but the settings page counts characters: if it landed inside a
-  // multi-byte UTF-8 character, drop that whole character so the string stays valid.
-  size_t len = strlen(dst);
-  if (strlen(src) > len) {
-    while (len > 0 && ((unsigned char)dst[len - 1] & 0xC0) == 0x80) len--;  // continuation bytes
-    if (len > 0 && ((unsigned char)dst[len - 1] & 0xC0) == 0xC0) len--;  // their lead byte
-    dst[len] = '\0';
-  }
-  for (char *c = dst; *c; c++) {
-    if (*c >= 'a' && *c <= 'z') *c -= 'a' - 'A';
-  }
-}
 
 static int tuple_int(Tuple *t) {
   if (t->type == TUPLE_CSTRING) return atoi(t->value->cstring);
@@ -2503,12 +2297,7 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
         : MARKS_TALL;
     settings_changed = true;
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_IndicatorStyle))) {
-    const char *v = t->value->cstring;
-    s_settings.indicator_style = strcmp(v, "active") == 0 ? IND_ACTIVE : strcmp(v, "icons") == 0 ? IND_ICONS
-        : IND_PILLS;
-    settings_changed = true;
-  }
+
   if ((t = dict_find(iter, MESSAGE_KEY_TimeZero12))) {
     s_settings.pm_in_box = tuple_int(t) != 0;
     settings_changed = true;
@@ -2523,27 +2312,12 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     settings_changed = true;
   }
   // Top bezel
-  if ((t = dict_find(iter, MESSAGE_KEY_ShowBattery))) {
-    s_settings.show_battery = tuple_int(t);
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_TopLeftText))) {
-    copy_upper(s_settings.top_left, sizeof(s_settings.top_left), t->value->cstring);
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_ShowSteps))) {
-    s_settings.show_steps = tuple_int(t);
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_TopRightText))) {
-    copy_upper(s_settings.top_right, sizeof(s_settings.top_right), t->value->cstring);
-    settings_changed = true;
-  }
+
+
+
+
   // Bottom bezel
-  if ((t = dict_find(iter, MESSAGE_KEY_BezelLabel))) {
-    copy_upper(s_settings.bezel_label, sizeof(s_settings.bezel_label), t->value->cstring);
-    settings_changed = true;
-  }
+
   // Appearance
   if ((t = dict_find(iter, MESSAGE_KEY_DigitStyle))) {
     s_settings.digit_style = parse_digit_style(t->value->cstring);
@@ -2642,7 +2416,7 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     persist_write_data(SETTINGS_KEY, &s_settings, sizeof(s_settings));
     apply_theme();
     apply_backlight();
-    if (s_settings.show_steps) update_steps();
+    update_steps();
     refresh_weather_if_needed();
   }
   layer_mark_dirty(s_canvas);
@@ -2664,11 +2438,6 @@ static void window_unload(Window *window) {
 
 static void init(void) {
   s_settings = (Settings){
-    .show_battery = true,
-    .top_left = "30 DAY BATT",
-    .show_steps = true,
-    .top_right = "WR 3ATM",
-    .bezel_label = "PEBBLE",
     .ghosts = true,
     .backlight = BACKLIGHT_SYSTEM,
     .vibe_disconnect = VIBE_DOUBLE,
@@ -2686,7 +2455,6 @@ static void init(void) {
   if (s_settings.digit_style >= DIGITS_COUNT) s_settings.digit_style = DIGITS_SEGMENT;
   if (s_settings.line_style >= LINES_COUNT) s_settings.line_style = LINES_SOLID;
   if (s_settings.edge_style >= EDGE_COUNT) s_settings.edge_style = EDGE_MATCH;
-  if (s_settings.indicator_style >= IND_COUNT) s_settings.indicator_style = IND_PILLS;
   if (s_settings.range_marks >= MARKS_COUNT) s_settings.range_marks = MARKS_TALL;
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;

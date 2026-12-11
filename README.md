@@ -16,13 +16,13 @@ Version 1.4.0. Pebble Time 2 only (platform `emery`, 200x228 screen). Built and 
 
 | Area | Content |
 |---|---|
-| Top bezel | A battery icon (filled to the level, with a bolt while charging) and the level, and footprints and the step count (in thousands from 1,000: `5.2K`, `12K`), smaller than the custom texts; or your own text instead of either (settings). |
-| Weekday | Dot-matrix day name and the day of the month (`MON 05`) |
+| Steps | In the top-left corner, the day's step count on its side, reading up (in thousands from 1,000: `5.2K`, `12K`); under it, down the left of the time, a narrow scale filling up towards your daily goal (a tick every tenth, longer at half and at the goal) |
+| Weekday | After the steps: dot-matrix day name and the day of the month (`MON 05`) |
 | Weather | Right of the weekday: a picture of the weather (sun, moon, partly cloudy by day or night, cloud, rain, snow, storm, fog) and the current temperature (°C or °F) |
-| Time | Large 7-segment digits (PM is an indicator). During Quiet Time the colon is a line |
+| Time | Large 7-segment digits, with a small **P** in the empty left part of the first digit in 12-hour time (lit after noon). During Quiet Time the colon is a line. There is no top bezel: the LCD reaches the top of the screen |
 | Low / high / feels like | Today's low and high temperature and the feels-like temperature (Open-Meteo's apparent temperature: the wind chill, or the heat and humidity, counted in) side by side, each after a mark (fading chevrons and a thermometer, triangles and a small thermometer, or LO / HI / FL) with dividers between them |
-| Indicators | In the bottom row's right box: **BT** phone connected and, in 12-hour time, **PM** (lit after noon); as pills, only the active ones, or icons (settings). Inactive ones use the same faint gray as the unlit segments |
-| Bottom bezel | A heart and your latest heart rate, and a text label |
+| Battery | Right of the low / high / feels-like, under the time (no box): the watch's battery level in big digits like theirs, with a small battery and a `%` over them |
+| Bottom bezel | A heart and your latest heart rate on the left, Bluetooth on the right (lit while the phone is connected, faint when not), and in the middle the chance of rain while rain is likely |
 
 Notes:
 
@@ -51,28 +51,23 @@ heart rate and weather are sample values.
 | | Leading zero in 12-hour time | Off. On shows 07:05 instead of 7:05. Not shown while 24-hour is selected |
 | | Min / max marks | **Chevrons** (three stacked chevrons fading away from the point: down beside the low, up beside the high; a thermometer beside the feels-like), Triangles (and a small thermometer), LO / HI / FL. Each mark and its number are centred together in their slot (in the segment and dot-matrix styles the digits grow, all three alike, as far as the widest number leaves room; in the font styles they drop a size when a number wouldn't fit), with only the digits the number has (no unlit ones) and a minus only below zero, before the number (above the mark with Triangles, or when a long number leaves no room for it) |
 | Temperature | Temperature unit | **Follow watch** (Fahrenheit when the watch uses imperial units, otherwise Celsius), Celsius, Fahrenheit |
-| Top bezel | Show battery level | On. When off, the left text is shown instead |
-| | Left text | `30 DAY BATT` (up to 19 characters, capitals; only shown while the battery level is off) |
-| | Show step count | On. When off, the right text is shown instead |
-| | Right text | `WR 3ATM` (up to 19 characters, capitals; only shown while the step count is off) |
-| Bottom bezel | Label | `PEBBLE` (up to 12 characters, capitals; empty for none) |
+| Steps | Daily step goal | 5,000 to 20,000, **10,000**: the top of the steps scale |
 | Appearance | Case color | **Black**, Silver, Custom color... (a colour picker; the top and bottom bar text turns white or black to stay readable on it). Applies with custom colors too |
 | | Inverted colors | Off, On (light digits on a dark LCD, like a negative-display watch; the case keeps its color) |
-| | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines and window edge and a light blue BT, in the Night digit style: **Same as day** (the day's digit style, except the dotted ones, too faint in these colours: 7-segment instead), or any of the other styles; the day's style comes back at sunrise. Custom colors and Inverted colors apply in the day |
-| | Digit style | Every number on the LCD (the top and bottom bars keep their own text). **7-segment** (the LCD look, with unlit segments, and the dot-matrix weekday); Classic Bold (the same with heavier segments, based on DSEG7 Classic Bold); Dotted segments (the segments made of 2x2 dots, with a dot-matrix weekday and day); Hollow segments (outlined segments, with the weekday row in Modern Bold); Modern Light and Modern Bold (square-cut segments, based on DSEG, with the weekday in 14-segment letters); Dot matrix (5x7 dot-matrix digits like the weekday's letters, and tiny dot letters for the indicators); Dot matrix, dotted clock (the same with the time in dotted segments); Angular (based on Iceberg; a font, without unlit segments, for every text and number on the LCD); Bebas Neue (a tall condensed font, used like Angular); Teko, Tactical (based on Quantico), Orbital (based on Orbitron, a wide font, so a little smaller) and Squared (based on Squada One): futuristic fonts, used like Angular |
-| | Divider lines | **Solid**, Segmented (dashes), Ruler ticks (a hairline with ticks), Corner brackets (no lines: brackets at the LCD's four corners and at the two boxes' corners beside the divider), HUD chamfer (the line splits into two 45° arms that meet the divider). The LCD window's top and bottom edges follow the same style (only Solid draws the plain LCD window edge band; Corner brackets leaves just the four corners). The bottom row is centred between the divider and the bottom of the LCD |
+| | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines and window edge, in the Night digit style: **Same as day** (the day's digit style, except the dotted ones, too faint in these colours: 7-segment instead), or any of the other styles; the day's style comes back at sunrise. Custom colors and Inverted colors apply in the day |
+| | Digit style | Every number on the LCD (the steps and the bottom bar keep their own text). **7-segment** (the LCD look, with unlit segments, and the dot-matrix weekday); Classic Bold (the same with heavier segments, based on DSEG7 Classic Bold); Dotted segments (the segments made of 2x2 dots, with a dot-matrix weekday and day); Hollow segments (outlined segments, with the weekday row in Modern Bold); Modern Light and Modern Bold (square-cut segments, based on DSEG, with the weekday in 14-segment letters); Dot matrix (5x7 dot-matrix digits like the weekday's letters, and tiny dot letters for the indicators); Dot matrix, dotted clock (the same with the time in dotted segments); Angular (based on Iceberg; a font, without unlit segments, for every text and number on the LCD); Bebas Neue (a tall condensed font, used like Angular); Teko, Tactical (based on Quantico), Orbital (based on Orbitron, a wide font, so a little smaller) and Squared (based on Squada One): futuristic fonts, used like Angular |
+| | Divider lines | **Solid**, Segmented (dashes), Ruler ticks (a hairline with ticks), Corner brackets (no lines: brackets at the LCD's four corners and at the low / high / feels-like box's), HUD chamfer (the line bends down at 45° into the divider). The line over the bottom row stops at the divider, leaving the battery open under the time. The LCD window's top and bottom edges follow the same style (only Solid draws the plain LCD window edge band; Corner brackets leaves just the four corners). The bottom row is centred between the divider and the bottom of the LCD |
 | | Window edge | **Match the dividers** (the edge follows the divider style, as above), Center tab (the line steps out around the middle, with the LCD reaching into it), Notched (broken in three places, ends bent inward, with the case filling the cut corners). The LCD window edge colour (Use custom colors) colours every edge style |
-| | Indicators | **Pills** (one rounded pill each, one above the other: filled when on, a faint dotted outline when off), Active only (just the labels that are on, right-aligned, one above the other), Icons (Bluetooth, with PM under it in 12-hour time). In 12-hour time PM comes under BT |
-| | Chance of rain | On. While rain is possible in the next hour (the higher of this hour's and the next one's chance, from Open-Meteo's hourly forecast, above 0%), a pill in the label's colour with a raindrop and the chance (e.g. `40%`) takes the bottom bezel label's place; the label is back at 0% or without recent weather |
+| | Chance of rain | On. While rain is possible in the next hour (the higher of this hour's and the next one's chance, from Open-Meteo's hourly forecast, above 0%), a pill with a raindrop and the chance (e.g. `40%`) in the middle of the bottom bezel |
 | | Screen background | **Plain**, 25% dots (the unlit segments' colour on a quarter of the background's pixels: light gray dots, or dark gray ones with Inverted colors) |
 | | Show unlit segments | On, Off |
 | | Backlight color | **System default** (your watch's normal colour), Amber, Warm white, Red, Orange, Yellow, Green, Cyan, Blue, Purple, Pink, **Custom color...** (shows the app's own color picker, the watch's 64 colors) |
 | Custom colors | Use custom colors | Off. When on, every part of the face except the case (which keeps its **Case color**) takes the color chosen below, and **Inverted colors** is ignored. The pickers start out as the normal black-on-white theme |
-| | Bezels | Top bezel left text, top bezel right text, bottom bezel heart, heart rate, label |
+| | Bottom bezel | Heart, heart rate and BT, chance of rain |
 | | LCD panel | LCD window edge (the lines above and below the LCD, in any Window edge style), LCD background, unlit segments and labels |
-| | Weekday and indicators | Weekday and day, BT, PM |
-| | Time | Hour digits, colon, minute digits |
-| | Bottom row | Low / high temperature, divider lines, temperature (including the degree mark) |
+| | Top row | Steps, weekday and day |
+| | Time | Hour digits, colon, minute digits, P (afternoon, in 12-hour time) |
+| | Bottom row | Low / high / feels-like and battery, divider lines, temperature (including the degree mark) |
 | Alerts | Vibrate on phone disconnect | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
 | | Vibrate on phone reconnect | Short pulse (same patterns) |
 

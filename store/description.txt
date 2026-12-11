@@ -1,15 +1,16 @@
-A Pebble Time 2 watch face that recreates the look of the Casio W-221H digital watch: a crisp LCD with 7-segment digits, faint "unlit" segments like a real display, a dot-matrix weekday and a BT indicator, all between a top and a bottom bezel.
+A Pebble Time 2 watch face that recreates the look of the Casio W-221H digital watch: a crisp LCD with 7-segment digits, faint "unlit" segments like a real display, a dot-matrix weekday, and a bezel along the bottom.
 
 WHAT IT SHOWS
-- Time (12 or 24 hour, with the PM marker), weekday and day of the month (MON 05)
+- Time (12 or 24 hour, with a P after noon), weekday and day of the month (MON 05)
 - The current temperature, and today's low, high and feels-like temperature (C or F, or follow your watch)
-- Top bezel: battery level and step count, or your own text instead of either
-- Bottom bezel: your latest heart rate, plus a text label of your choice
-- Indicators for phone connection and PM; a line for the colon in Quiet Time
+- Steps, with a scale filling up towards your daily goal
+- Battery level in big digits
+- Bottom bezel: your latest heart rate and phone connection
+- A line for the colon in Quiet Time
 - A picture of the weather, and a chance-of-rain pill when rain is likely
 
 SETTINGS
-Live preview. Black, silver or any color case, inverted colors, 14 digit styles (segments, dots, a font), divider, window edge and indicator styles, a color for every part of the face, backlight color, and vibration on phone disconnect or reconnect.
+Live preview. Black, silver or any color case, inverted colors, 14 digit styles (segments, dots, a font), divider and window edge styles, a daily step goal, a color for every part of the face, backlight color, and vibration on phone disconnect or reconnect.
 
 PERMISSIONS
 Location (through your phone) for the weather, and health data for steps and heart rate. The only thing that leaves your phone is a weather request to Open-Meteo containing your location rounded to about 100 meters.

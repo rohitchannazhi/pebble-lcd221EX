@@ -7,14 +7,6 @@ module.exports = function () {
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
     function item(key) { return clayConfig.getItemByMessageKey(key); }
 
-    // A custom text only matters while its switch is off.
-    [['ShowBattery', 'TopLeftText'], ['ShowSteps', 'TopRightText']].forEach(function (pair) {
-      var toggle = item(pair[0]), text = item(pair[1]);
-      function sync() { if (toggle.get()) text.hide(); else text.show(); }
-      toggle.on('change', sync);
-      sync();
-    });
-
     // The hour's leading zero only matters in the 24-hour format ("Follow watch" may be either).
     // The 12-hour one only matters in 12-hour time.
     var timeFormat = item('TimeFormat'), hourZero = item('TimeZero'), hourZero12 = item('TimeZero12');

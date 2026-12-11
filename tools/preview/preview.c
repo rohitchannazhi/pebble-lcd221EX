@@ -384,5 +384,3 @@ __attribute__((export_name("preview_draw"))) void preview_draw(void) {
   memset(FB, 0, sizeof(FB));
   canvas_update(NULL, NULL);
 }
-
-__attribute__((export_name("preview_wx"))) void preview_wx(int v) { s_layout_variant = v; }  // PREVIEW ONLY

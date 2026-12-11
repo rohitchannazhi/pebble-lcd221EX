@@ -81,22 +81,10 @@ module.exports = [
   {
     "type": "section",
     "items": [
-      { "type": "heading", "defaultValue": "Top bezel" },
-      {
-        "type": "toggle", "messageKey": "ShowBattery", "label": "Show battery level", "defaultValue": true
-      },
-      {
-        "type": "input", "messageKey": "TopLeftText", "label": "Left text",
-        "defaultValue": "30 DAY BATT",
-        "description": "Shown instead of the battery level, in capitals. Leave empty for none.",
-        "attributes": { "maxlength": 19, "autocapitalize": "characters" }
-      },
-      {
-        "type": "toggle", "messageKey": "ShowSteps", "label": "Show step count", "defaultValue": true
-      },
+      { "type": "heading", "defaultValue": "Steps" },
       {
         "type": "select", "messageKey": "StepsGoal", "label": "Daily step goal", "defaultValue": "10000",
-        "description": "The top of the steps scale beside the time.",
+        "description": "The step count stands on its side in the top-left corner; the scale under it, down the left of the time, fills up towards this goal (a tick every tenth).",
         "options": [
           { "label": "5,000", "value": "5000" },
           { "label": "6,000", "value": "6000" },
@@ -108,23 +96,6 @@ module.exports = [
           { "label": "15,000", "value": "15000" },
           { "label": "20,000", "value": "20000" }
         ]
-      },
-      {
-        "type": "input", "messageKey": "TopRightText", "label": "Right text",
-        "defaultValue": "WR 3ATM",
-        "description": "Shown instead of the step count, in capitals. Leave empty for none.",
-        "attributes": { "maxlength": 19, "autocapitalize": "characters" }
-      }
-    ]
-  },
-  {
-    "type": "section",
-    "items": [
-      { "type": "heading", "defaultValue": "Bottom bezel" },
-      {
-        "type": "input", "messageKey": "BezelLabel", "label": "Label", "defaultValue": "PEBBLE",
-        "description": "Text on the right of the bottom bezel, shown in capitals. Leave empty for none.",
-        "attributes": { "maxlength": 12, "autocapitalize": "characters" }
       }
     ]
   },
@@ -152,7 +123,7 @@ module.exports = [
       {
         "type": "toggle", "messageKey": "NightMode", "label": "Night mode",
         "defaultValue": false,
-        "description": "From sunset to sunrise (the times come with the weather): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines, and a light blue BT, in the Night digit style below. Custom colors and Inverted colors apply in the day."
+        "description": "From sunset to sunrise (the times come with the weather): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart and dark gray lines, in the Night digit style below. Custom colors and Inverted colors apply in the day."
       },
       {
         "type": "select", "messageKey": "NightDigits", "label": "Night digit style", "defaultValue": "day",
@@ -212,18 +183,9 @@ module.exports = [
         ]
       },
       {
-        "type": "select", "messageKey": "IndicatorStyle", "label": "Indicators", "defaultValue": "pills",
-        "description": "How BT and (in 12-hour time) PM are shown in the bottom row's right box. During Quiet Time the colon of the time is a line.",
-        "options": [
-          { "label": "Pills", "value": "pills" },
-          { "label": "Active only", "value": "active" },
-          { "label": "Icons", "value": "icons" }
-        ]
-      },
-      {
         "type": "toggle", "messageKey": "ShowRain", "label": "Chance of rain",
         "defaultValue": true,
-        "description": "While rain is possible in the next hour (above 0%), a pill with a raindrop and the chance (e.g. 40%) takes the bottom bezel label's place; the label is back when it is 0%. From the weather, for your location."
+        "description": "While rain is possible in the next hour (above 0%), a pill with a raindrop and the chance (e.g. 40%) in the middle of the bottom bezel. From the weather, for your location."
       },
       {
         "type": "select", "messageKey": "LcdBackground", "label": "Screen background", "defaultValue": "plain",
@@ -270,26 +232,23 @@ module.exports = [
         "type": "toggle", "messageKey": "CustomColors", "label": "Use custom colors", "defaultValue": false,
         "description": "Choose the color of every part of the watch face except the case, which keeps its Case color. While on, Inverted colors is ignored. The watch has 64 colors, so a color is rounded to the nearest one. Unlit segments are drawn as faint dots, so they look paler than the color you pick."
       },
-      colorHeading("Bezels"),
-      colorItem("ColTopLeft", "Top bezel, left text", "ffffff"),
-      colorItem("ColTopRight", "Top bezel, right text", "ffffff"),
+      colorHeading("Bottom bezel"),
       colorItem("ColBadge", "Bottom bezel, heart", "ffffff"),
-      colorItem("ColHeart", "Bottom bezel, heart rate", "ffffff"),
-      colorItem("ColLabel", "Bottom bezel, label", "ffffff"),
+      colorItem("ColHeart", "Bottom bezel, heart rate and BT", "ffffff"),
+      colorItem("ColLabel", "Bottom bezel, chance of rain", "ffffff"),
       colorHeading("LCD panel"),
       colorItem("ColEdge", "LCD window edge", "000000"),
       colorItem("ColLcd", "LCD background", "ffffff"),
       colorItem("ColUnlit", "Unlit segments and labels", "aaaaaa"),
-      colorHeading("Weekday and indicators"),
-      colorItem("ColWeekday", "Weekday and day", "000000"),
-      colorItem("ColBt", "BT", "000000"),
-      colorItem("ColPm", "PM", "000000"),
+      colorHeading("Top row"),
+      colorItem("ColWeekday", "Steps, weekday and day", "000000"),
       colorHeading("Time"),
       colorItem("ColHours", "Hour digits", "000000"),
       colorItem("ColColon", "Colon", "000000"),
       colorItem("ColMinutes", "Minute digits", "000000"),
+      colorItem("ColPm", "P (afternoon, in 12-hour time)", "000000"),
       colorHeading("Bottom row"),
-      colorItem("ColDate", "Low / high temperature", "000000"),
+      colorItem("ColDate", "Low / high / feels-like and battery", "000000"),
       colorItem("ColRules", "Divider lines", "000000"),
       colorItem("ColRight", "Temperature", "000000")
     ]
