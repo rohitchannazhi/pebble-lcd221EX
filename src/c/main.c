@@ -1773,10 +1773,13 @@ static void draw_lcd_dots(void) {
 // The bottom bezel's 25% dots: the case colour a third of the way to white (on a dark case) or
 // black (on a light one).
 #define BEZEL_DOTS_DENSITY 4
-static GColor bezel_dot_color(void) {
-  const GColor c = s_col[COL_CASE];
-  return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2);
-}
+static GColor dot_color_on(GColor c) { return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2); }
+static GColor bezel_dot_color(void) { return dot_color_on(s_col[COL_CASE]); }
+
+// The weather panel as part of the bottom bar: the case colour, its numbers in the heart rate's;
+// at night (night mode), black with white numbers.
+static GColor bar_bg(void) { return s_night ? GColorBlack : s_col[COL_CASE]; }
+static GColor bar_ink(void) { return s_night ? GColorWhite : s_col[COL_HEART]; }
 
 // The bottom bezel's dots, wherever its case colour shows (the LCD window edge stays as it is),
 // including the LCD's bottom corners the Notched window edge cuts off.
@@ -1801,7 +1804,7 @@ static void draw_bezel_dots(void) {
 static void draw_weather_panel(void) {
   if (s_settings.weather_panel == PANEL_PLAIN) return;
   if (s_settings.weather_panel == PANEL_BAR) {
-    const GColor c = s_col[COL_CASE], dot = bezel_dot_color();
+    const GColor c = bar_bg(), dot = dot_color_on(c);
     for (int y = ROW3_LINE_Y; y < PBL_DISPLAY_HEIGHT; y++) {  // (down through the bar)
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
       const int i = y - ROW3_LINE_Y;
@@ -1845,13 +1848,13 @@ static GColor shift_level(GColor c, int d) {
 static void panel_px(int x, int y, GColor c) {
   GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
   const uint8_t v = row.data[x];
-  if (v == s_col[COL_CASE].argb || v == bezel_dot_color().argb) row.data[x] = c.argb;
+  if (v == bar_bg().argb || v == dot_color_on(bar_bg()).argb) row.data[x] = c.argb;
 }
 // With the panel part of the bottom bar, a bevel: a highlight (a level lighter) just inside its lit
 // edges (the tip, the top line and the arm), and a shade (a level darker) just inside the divider.
 static void draw_panel_bevel(void) {
   if (s_settings.weather_panel != PANEL_BAR) return;
-  const GColor cc = s_col[COL_CASE], hl = shift_level(cc, 1), sh = shift_level(cc, -1);
+  const GColor cc = bar_bg(), hl = shift_level(cc, 1), sh = shift_level(cc, -1);
   const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12;
   const int yt = y0 + panel_tab_dip(7);
   for (int i = 2; i <= 4; i++) panel_px(8 - i, yt + i, hl);
@@ -1897,9 +1900,9 @@ static void draw_lcd(void) {
   if (s_settings.weather_panel == PANEL_SHADED) s_text_bg = s_col[COL_PANEL];
   const GColor lcd = s_lcd, date = s_col[COL_DATE], rules = s_col[COL_RULES];
   if (bar) {
-    s_text_bg = s_lcd = s_col[COL_CASE];
-    s_col[COL_DATE] = s_col[COL_HEART];
-    s_col[COL_RULES] = mix_color(s_col[COL_HEART], s_col[COL_CASE], 1);
+    s_text_bg = s_lcd = bar_bg();
+    s_col[COL_DATE] = bar_ink();
+    s_col[COL_RULES] = mix_color(bar_ink(), bar_bg(), 1);
   }
   draw_temperature_range();
   s_lcd = lcd;
