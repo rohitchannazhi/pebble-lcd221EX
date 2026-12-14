@@ -912,8 +912,9 @@ _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, n
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y (144 + (NO_BAR ? BAR_GAIN : 0))
-// The status row's middle (with no bottom bar).
+// The status row's middle (with no bottom bar), and the steps row's under it.
 #define STATUS_MID (BOX_TOP + WX_H + 12)  // (6 px under the weekday row)
+#define STEPS_ROW_MID (STATUS_MID + 18)
 #define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
@@ -1064,24 +1065,31 @@ static void steps_text(char *text, size_t n) {
 // weekday comes after it. Under it, down the left of the time, a narrow scale filling up towards
 // the day's goal (a tick every tenth, longer at half and at the goal).
 #define STEPS_GOAL_DEFAULT 10000
-static int weekday_x(void) { return 2 + BEZEL_CAP[BG_SMALL] + 9; }
+static int weekday_x(void) { return NO_BAR ? 4 : 2 + BEZEL_CAP[BG_SMALL] + 9; }  // (no bar: steps elsewhere)
 
 static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   char text[12];
   steps_text(text, sizeof(text));
-  // (With no bottom bar, 2 px further in: centred over the status row's heart.)
+  // (With no bottom bar, 2 px further in, under the status row's heart; the count in full, level,
+  // in a row of its own under the status row, and the scale below it.)
   const int sx = NO_BAR ? 2 : 0;
-  bezel_draw_text_up(BG_SMALL, text, 2 + sx, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
+  if (NO_BAR) {
+    snprintf(text, sizeof(text), "%d", s_steps < 0 ? 0 : s_steps);
+    bezel_draw_text_on(BG_NORMAL, text, 4, STEPS_ROW_MID - BEZEL_CAP[BG_NORMAL] / 2, ink, s_lcd, DENSITY_FULL);
+  } else {
+    bezel_draw_text_up(BG_SMALL, text, 2 + sx, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
+  }
   const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
-  // (With no bottom bar, below the status row.)
-  const int top = NO_BAR ? STATUS_MID + 10 : BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
+  // (With no bottom bar, below the steps row.)
+  const int top = NO_BAR ? STEPS_ROW_MID + 10 : BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
   fill(3 + sx, top, 3, h - lit, s_ghost, true);
   fill(3 + sx, bottom - lit, 3, lit, ink, false);
   for (int k = 0; k <= 10; k++) fill(7 + sx, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
 }
 
+static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r);
 static void draw_time(void) {
   bool is24 = is_24h();
   int hour = s_now.tm_hour;
@@ -1107,8 +1115,15 @@ static void draw_time(void) {
     const int c2 = X[2] + tw / 2 + FONT_TIME_DX, c3 = X[3] + tw / 2 + FONT_TIME_DX;
     if (tens != DIGIT_BLANK) font_draw_centered(FG_TIME, '0' + tens, c0, base, s_col[COL_HOURS]);
     font_draw_centered(FG_TIME, '0' + hour % 10, c1, base, s_col[COL_HOURS]);
-    if (s_quiet) draw_font_colon_line((c1 + c2) / 2, base);
-    else font_draw_centered(FG_TIME, ':', (c1 + c2) / 2, base, s_col[COL_COLON]);
+    // The colon centred between the hour's and the minutes' ink, as drawn.
+    int cc = (c1 + c2) / 2;
+    const uint8_t *e1 = font_glyph(FG_TIME, '0' + hour % 10), *e2 = font_glyph(FG_TIME, '0' + s_now.tm_min / 10);
+    int l1, r1, l2, r2;
+    if (e1 && e2 && glyph_ink(FG_TIME, e1, &l1, &r1) && glyph_ink(FG_TIME, e2, &l2, &r2)) {
+      cc = (c1 - e1[1] / 2 + r1 + 1 + c2 - e2[1] / 2 + l2) / 2;
+    }
+    if (s_quiet) draw_font_colon_line(cc, base);
+    else font_draw_centered(FG_TIME, ':', cc, base, s_col[COL_COLON]);
     font_draw_centered(FG_TIME, '0' + s_now.tm_min / 10, c2, base, s_col[COL_MINUTES]);
     font_draw_centered(FG_TIME, '0' + s_now.tm_min % 10, c3, base, s_col[COL_MINUTES]);
     return;
