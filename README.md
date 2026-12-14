@@ -60,6 +60,7 @@ heart rate and weather are sample values.
 | | Window edge | **Match the dividers** (the edge follows the divider style, as above), Center tab (the line steps out around the middle, with the LCD reaching into it), Notched (broken in three places, ends bent inward, with the case filling the cut corners). The LCD window edge colour (Use custom colors) colours every edge style |
 | | Chance of rain | On. While rain is possible in the next hour (the higher of this hour's and the next one's chance, from Open-Meteo's hourly forecast, above 0%), a pill with a raindrop and the chance (e.g. `40%`) in the middle of the bottom bezel |
 | | Weather panel | **Plain**, Shaded, 25% dots: the background behind the low / high / feels-like, in light gray (dark gray with Inverted colors) or the Weather panel color (Use custom colors); or Part of the bottom bar: the case colour (with the bottom bar's dots, if on) and no window edge between them, the numbers in the heart rate's colour, a chamfered foot into the bar and a bevel (a lighter line inside its top edge, a darker one inside the divider); with the Center tab edge, the panel's top line runs 3 px lower from the left edge to past the high temperature |
+| | Weather panel grain | Off. With the weather panel part of the bottom bar: 25% dots on it, in a lighter shade of its colour (darker on a light one) |
 | | Bottom bar | **Plain**, 25% dots (a lighter shade of the case colour on a dark case, a darker one on a light case) |
 | | Screen background | **Plain**, 25% dots (the unlit segments' colour on a quarter of the background's pixels: light gray dots, or dark gray ones with Inverted colors) |
 | | Show unlit segments | On, Off |
@@ -69,7 +70,7 @@ heart rate and weather are sample values.
 | | LCD panel | LCD window edge (the lines above and below the LCD, in any Window edge style), LCD background, unlit segments and labels |
 | | Top row | Steps, weekday and day |
 | | Time | Hour digits, colon, minute digits |
-| | Bottom row | Low / high / feels-like and battery, weather panel background, divider lines, temperature (including the degree mark) |
+| | Bottom row | Weather panel: low / high / feels-like with their arrows and FL; weather panel background (Shaded, 25% dots, or part of the bottom bar); battery; divider lines; temperature (including the degree mark) |
 | Alerts | Vibrate on phone disconnect | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
 | | Vibrate on phone reconnect | Short pulse (same patterns) |
 

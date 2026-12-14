@@ -111,6 +111,7 @@ typedef struct {
   uint16_t steps_goal;         // the steps scale's top (0 in older saves: STEPS_GOAL_DEFAULT)
   uint8_t weather_panel;       // the low / high / feels-like box's background: PANEL_PLAIN, ...
   uint8_t bottom_dots;         // 1: the bottom bezel textured with 25% dots (see bezel_dot_color)
+  uint8_t panel_grain;         // 1: the weather panel, as part of the bottom bar, with 25% dots
 } Settings;
 
 typedef struct {
@@ -134,7 +135,9 @@ enum { WX_NONE = 0, WX_SUN, WX_MOON, WX_PARTLY, WX_PARTLY_NIGHT, WX_CLOUD, WX_RA
 // The order is the order of color_key() and COLOR_DEFAULTS below.
 typedef enum {
   COL_CASE, COL_PANEL, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // the case, the bottom bezel, and the weather
-                                                                           // panel (in the old top-left text's place); COL_TOP_RIGHT unused
+                                                                           // panel: its background (in the old top-left
+                                                                           // text's slot) and its numbers, arrows and FL
+                                                                           // (COL_TOP_RIGHT, the old top-right text's)
   COL_EDGE, COL_LCD, COL_UNLIT,                                            // the LCD window
   COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_BT: the bottom bezel's; FRAME, CHG, SIG, MUTE unused)
   COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,                               // the time
@@ -153,7 +156,7 @@ typedef struct {
 // shows until a colour is changed.
 static const uint8_t COLOR_DEFAULTS[COL_COUNT] = {
   [COL_CASE] = GColorBlackARGB8,
-  [COL_PANEL] = GColorLightGrayARGB8, [COL_TOP_RIGHT] = GColorWhiteARGB8,
+  [COL_PANEL] = GColorLightGrayARGB8, [COL_TOP_RIGHT] = GColorBlackARGB8,
   [COL_BADGE] = GColorWhiteARGB8, [COL_HEART] = GColorWhiteARGB8, [COL_LABEL] = GColorWhiteARGB8,
   [COL_EDGE] = GColorBlackARGB8, [COL_LCD] = GColorWhiteARGB8, [COL_UNLIT] = GColorLightGrayARGB8,
   [COL_WEEKDAY] = GColorBlackARGB8, [COL_FRAME] = GColorBlackARGB8, [COL_BT] = GColorWhiteARGB8,
@@ -847,6 +850,9 @@ static void apply_theme(void) {
     s_col[COL_EDGE] = GColorBlack;
     s_col[COL_LCD] = inv ? GColorBlack : GColorWhite;
     s_col[COL_UNLIT] = s_col[COL_PANEL] = inv ? GColorDarkGray : GColorLightGray;
+    // The weather panel's numbers: the LCD's ink, or on the case colour (part of the bottom bar)
+    // the case's text colour.
+    s_col[COL_TOP_RIGHT] = s_settings.weather_panel == 3 ? frame_text : ink;  // (3: PANEL_BAR)
   }
   if (s_night) use_night_colors();  // instead of all of the above
   s_lcd = s_col[COL_LCD];
@@ -1494,9 +1500,9 @@ static void draw_temperature_range(void) {
   static uint32_t sa[SIG_MAX], sb[SIG_MAX];
   const int sy = ROW3_LINE_Y, sh = PBL_DISPLAY_HEIGHT - ROW3_LINE_Y;
   rect_sigs(LCD_X, sy, ROW3_DIV_X - LCD_X, sh, false, sa);
-  draw_range_value(RANGE_LOW_X, lo, valid, RANGE_LOW, w, g, s_col[COL_DATE]);
-  draw_range_value(RANGE_HIGH_X, hi, valid, RANGE_HIGH, w, g, s_col[COL_DATE]);
-  draw_range_value(RANGE_FEELS_X, feels, feels_valid, RANGE_FEELS, w, g, s_col[COL_DATE]);
+  draw_range_value(RANGE_LOW_X, lo, valid, RANGE_LOW, w, g, s_col[COL_TOP_RIGHT]);
+  draw_range_value(RANGE_HIGH_X, hi, valid, RANGE_HIGH, w, g, s_col[COL_TOP_RIGHT]);
+  draw_range_value(RANGE_FEELS_X, feels, feels_valid, RANGE_FEELS, w, g, s_col[COL_TOP_RIGHT]);
   rect_sigs(LCD_X, sy, ROW3_DIV_X - LCD_X, sh, false, sb);
   const int last = last_changed(sa, sb, sh);
   s_range_ink_bottom = last < 0 ? -1 : sy + last;
@@ -1776,10 +1782,13 @@ static void draw_lcd_dots(void) {
 static GColor dot_color_on(GColor c) { return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2); }
 static GColor bezel_dot_color(void) { return dot_color_on(s_col[COL_CASE]); }
 
-// The weather panel as part of the bottom bar: the case colour, its numbers in the heart rate's;
-// at night (night mode), black with white numbers.
-static GColor bar_bg(void) { return s_night ? GColorBlack : s_col[COL_CASE]; }
-static GColor bar_ink(void) { return s_night ? GColorWhite : s_col[COL_HEART]; }
+// The weather panel as part of the bottom bar: the case colour (with custom colours, the weather
+// panel's background colour), its numbers, arrows and FL in the weather panel text colour; at
+// night (night mode), black with white numbers.
+static GColor bar_bg(void) {
+  return s_night ? GColorBlack : s_colors.enabled ? s_col[COL_PANEL] : s_col[COL_CASE];
+}
+static GColor bar_ink(void) { return s_night ? GColorWhite : s_col[COL_TOP_RIGHT]; }
 
 // The bottom bezel's dots, wherever its case colour shows (the LCD window edge stays as it is),
 // including the LCD's bottom corners the Notched window edge cuts off.
@@ -1811,7 +1820,7 @@ static void draw_weather_panel(void) {
       const int it = i - panel_tab_dip(7), x0 = it <= 4 ? 7 - it : LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
       for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
         if (i < panel_tab_dip(x)) continue;  // above the line (lower in the tab)
-        row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
+        row.data[x] = s_settings.panel_grain && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
       }
       // Right of the divider, the LCD, over the window's bottom edge and the bar.
       if (y >= LCD_Y + LCD_H - 5)
@@ -1898,15 +1907,15 @@ static void draw_lcd(void) {
   // and fade into the case)
   const bool bar = s_settings.weather_panel == PANEL_BAR;
   if (s_settings.weather_panel == PANEL_SHADED) s_text_bg = s_col[COL_PANEL];
-  const GColor lcd = s_lcd, date = s_col[COL_DATE], rules = s_col[COL_RULES];
+  const GColor lcd = s_lcd, text = s_col[COL_TOP_RIGHT], rules = s_col[COL_RULES];
   if (bar) {
     s_text_bg = s_lcd = bar_bg();
-    s_col[COL_DATE] = bar_ink();
+    s_col[COL_TOP_RIGHT] = bar_ink();
     s_col[COL_RULES] = mix_color(bar_ink(), bar_bg(), 1);
   }
   draw_temperature_range();
   s_lcd = lcd;
-  s_col[COL_DATE] = date;
+  s_col[COL_TOP_RIGHT] = text;
   s_col[COL_RULES] = rules;
   s_text_bg = (GColor){ .argb = 0 };
   draw_weather_box();
@@ -1974,11 +1983,13 @@ static void draw_bottom_bezel(GContext *ctx) {
     draw_icon(ctx, 12, BOTTOM_CAP_Y + 1, HEART, ARRAY_LENGTH(HEART), s_col[COL_BADGE]);
     draw_bezel_text(ctx, BAR_BOTTOM, BG_NORMAL, hr_text, 30, 40, GTextAlignmentLeft, s_col[COL_HEART]);
   } else {  // in the status row, on the left (the heart in its colour, unless that's the LCD's)
-    const GColor heart = s_col[COL_BADGE].argb == s_lcd.argb ? s_col[COL_DATE] : s_col[COL_BADGE];
+    // (each in its own colour, or where that's the LCD's, the steps' and weekday's)
+    const GColor heart = s_col[COL_BADGE].argb == s_lcd.argb ? s_col[COL_WEEKDAY] : s_col[COL_BADGE];
+    const GColor rate = s_col[COL_HEART].argb == s_lcd.argb ? s_col[COL_WEEKDAY] : s_col[COL_HEART];
     const int cap = BEZEL_CAP[BG_NORMAL];
     draw_icon(ctx, 4, STATUS_MID - (int)ARRAY_LENGTH(HEART) / 2, HEART, ARRAY_LENGTH(HEART), heart);
     if ((s_fb = graphics_capture_frame_buffer(ctx))) {
-      bezel_draw_text_on(BG_NORMAL, hr_text, 21, STATUS_MID - cap / 2, s_col[COL_DATE], s_lcd, DENSITY_FULL);
+      bezel_draw_text_on(BG_NORMAL, hr_text, 21, STATUS_MID - cap / 2, rate, s_lcd, DENSITY_FULL);
       graphics_release_frame_buffer(ctx, s_fb);
       s_fb = NULL;
     }
@@ -1992,13 +2003,13 @@ static void draw_bottom_bezel(GContext *ctx) {
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
   // With no bottom bar, they're at the status row's right instead, Bluetooth right-aligned with the
-  // time (in the battery's ink where their own colour is the LCD's), the PM pill's letters in the
+  // time (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
   // LCD's colour.
   const bool lcd = panel_bar();
   const GColor under = lcd ? s_lcd : s_col[COL_CASE];
   GColor bt_c = s_col[COL_BT], pm = s_col[COL_PM];
-  if (lcd && bt_c.argb == s_lcd.argb) bt_c = s_col[COL_DATE];
-  if (lcd && pm.argb == s_lcd.argb) pm = s_col[COL_DATE];
+  if (lcd && bt_c.argb == s_lcd.argb) bt_c = s_col[COL_WEEKDAY];
+  if (lcd && pm.argb == s_lcd.argb) pm = s_col[COL_WEEKDAY];
   const bool show_pm = !is_24h() && s_now.tm_hour >= 12;
   const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
   const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
@@ -2502,6 +2513,10 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     s_settings.bottom_dots = strcmp(t->value->cstring, "dots") == 0;
     settings_changed = true;
   }
+  if ((t = dict_find(iter, MESSAGE_KEY_PanelGrain))) {
+    s_settings.panel_grain = tuple_int(t) ? 1 : 0;
+    settings_changed = true;
+  }
   if ((t = dict_find(iter, MESSAGE_KEY_LcdBackground))) {
     s_settings.lcd_dots = strcmp(t->value->cstring, "dots") == 0;
     settings_changed = true;
@@ -2607,6 +2622,7 @@ static void init(void) {
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;
   if (s_settings.weather_panel >= PANEL_COUNT) s_settings.weather_panel = PANEL_PLAIN;
   if (s_settings.bottom_dots > 1) s_settings.bottom_dots = 0;
+  if (s_settings.panel_grain > 1) s_settings.panel_grain = 0;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
   if (s_settings.night_digits > DIGITS_COUNT || (s_settings.night_digits && dotted_style(s_settings.night_digits - 1))) {
