@@ -903,7 +903,7 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // Bluetooth go in a status row on the LCD between the weekday's row and the time.
 #define NO_BAR (s_settings.weather_panel == 3)  // (PANEL_BAR)
 #define BAR_GAIN (BEZEL_H + 2)
-#define TIME_Y (56 + (NO_BAR ? BAR_GAIN + 4 : 0))  // (with no bar, 4 px closer to the panel)
+#define TIME_Y (56 + (NO_BAR ? BAR_GAIN + 7 : 0))  // (with no bar, 7 px closer to the panel)
 #define TIME_W 35
 #define TIME_H 74
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
@@ -1070,17 +1070,24 @@ static void steps_text(char *text, size_t n) {
 #define STEPS_GOAL_DEFAULT 10000
 static int weekday_x(void) { return NO_BAR ? 4 : 2 + BEZEL_CAP[BG_SMALL] + 9; }  // (no bar: steps elsewhere)
 
+// The time's top and bottom rows, steady whatever the digits (the steps scale's brackets line up
+// with them): measured on digits drawn and wiped in its last place (see draw_lcd).
+static int s_time_top = -1, s_time_bottom = -1;
+static void time_rows(int *top, int *bottom) {
+  *top = s_time_top >= 0 ? s_time_top : TIME_Y, *bottom = s_time_bottom >= 0 ? s_time_bottom : TIME_Y + TIME_H - 1;
+}
 static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   char text[12];
   steps_text(text, sizeof(text));
   if (NO_BAR) {
-    // A scale of 3 px cells between square brackets (their ends turned in), from under the status
-    // row to the time's bottom, lit from the bottom up to the goal; the count in full, upright, in
+    // A scale of 3 px cells between square brackets (their ends turned in), level with the time's
+    // top and bottom (time_rows), lit from the bottom up to the goal; the count in full, upright, in
     // its middle (the cells stopping 4 px short of it). Centred on the status row's heart.
     snprintf(text, sizeof(text), "%d", s_steps < 0 ? 0 : s_steps);
     const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
-    const int top = STATUS_MID + 10, bottom = TIME_Y + TIME_H - 2;
+    int top, bottom;
+    time_rows(&top, &bottom);
     const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_X, x1 = x0 + cap - 1, cx = x0 + cap / 2;
     fill(x0, top, cap, 2, ink, false);
     fill(x0, top + 2, 2, 3, ink, false);
@@ -1088,7 +1095,19 @@ static void draw_steps(void) {
     fill(x0, bottom - 1, cap, 2, ink, false);
     fill(x0, bottom - 4, 2, 3, ink, false);
     fill(x1 - 1, bottom - 4, 2, 3, ink, false);
-    const int st = top + 5, sb = bottom - 5, len = bezel_text_width(BG_SMALL, text);
+    // (A count too long for the room between the brackets, with a cell and 4 px gaps each side, in
+    // the smaller digits; too long for that too (a short time font, six digits), short (128K).
+    // Centred across the column.)
+    const int st = top + 5, sb = bottom - 5;
+    BezelGroup g = BG_SMALL;
+    if (bezel_text_width(BG_SMALL, text) + 16 > sb - st) {
+      g = BG_TINY;
+      if (bezel_text_width(BG_TINY, text) + 4 > sb - st) {  // (BG_TINY has digits only: no K)
+        steps_text(text, sizeof(text));
+        g = BG_SMALL;
+      }
+    }
+    const int len = bezel_text_width(g, text);
     const int gt = (st + sb - len) / 2 - 4, gb = gt + len + 8;  // the count's rows, and 4 px each side
     const int span = sb - st, lit_top = sb - (s_steps <= 0 ? 0 : s_steps >= goal ? span : span * s_steps / goal);
     for (int y = sb - 3; y >= st; y -= 4) {
@@ -1096,7 +1115,7 @@ static void draw_steps(void) {
       const bool lit = y + 2 >= lit_top;
       fill(cx - 2, y, 5, 3, lit ? ink : s_ghost, !lit);
     }
-    bezel_draw_text_up(BG_SMALL, text, x0, gt + 4 + len, ink);
+    bezel_draw_text_up(g, text, x0 + (cap - BEZEL_CAP[g]) / 2, gt + 4 + len, ink);
     return;
   } else {
     bezel_draw_text_up(BG_SMALL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
@@ -1910,6 +1929,48 @@ static void draw_panel_bevel(void) {
   for (int y = y0 + arm; y < PBL_DISPLAY_HEIGHT; y++) panel_px(xd - 1, y, sh);
 }
 
+// A rectangle of the framebuffer, kept while the battery is tried out on the LCD's background.
+#define SAVE_X 110
+#define SAVE_W (LCD_X + LCD_W - SAVE_X)
+#define SAVE_H 80
+static uint8_t s_save[SAVE_H][SAVE_W];
+static void save_rect(int y0, bool restore) {
+  for (int r = 0; r < SAVE_H; r++) {
+    const int y = y0 + r;
+    if (y < 0 || y >= PBL_DISPLAY_HEIGHT) continue;
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    for (int c = 0; c < SAVE_W; c++) {
+      const int x = SAVE_X + c;
+      if (x < row.min_x || x > row.max_x) continue;
+      if (restore) row.data[x] = s_save[r][c];
+      else s_save[r][c] = row.data[x], row.data[x] = s_lcd.argb;
+    }
+  }
+}
+// The ink drawn since save_rect (what isn't the LCD's background; with `strong`, only pixels in
+// `strong`'s colour or two thirds of the way to it, not faint edges): its box, or false if none.
+static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, int *b);
+static bool saved_ink(int y0, int *l, int *t, int *r, int *b) { return saved_ink_of(y0, NULL, l, t, r, b); }
+static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, int *b) {
+  const uint8_t s1 = strong ? strong->argb : 0, s2 = strong ? mix_color(*strong, s_lcd, 2).argb : 0;
+  *l = *t = 1 << 14, *r = *b = -1;
+  for (int rr = 0; rr < SAVE_H; rr++) {
+    const int y = y0 + rr;
+    if (y < 0 || y >= PBL_DISPLAY_HEIGHT) continue;
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+    for (int c = 0; c < SAVE_W; c++) {
+      const int x = SAVE_X + c;
+      if (x < row.min_x || x > row.max_x || row.data[x] == s_lcd.argb) continue;
+      if (strong && row.data[x] != s1 && row.data[x] != s2) continue;
+      if (x < *l) *l = x;
+      if (x > *r) *r = x;
+      if (y < *t) *t = y;
+      if (y > *b) *b = y;
+    }
+  }
+  return *r >= 0;
+}
+
 // Everything on the white LCD panel, drawn straight into the framebuffer.
 static void draw_lcd(void) {
   draw_lcd_edges();
@@ -1932,6 +1993,26 @@ static void draw_lcd(void) {
     rect_sigs(TIME_SIG_X, y0, w, h, true, b);
     const int i = last_changed(a, b, w);
     s_time_ink_right = i < 0 ? -1 : TIME_SIG_X + i + 1;
+    // (its rows: an 8 in the last digit's box, or in a font each digit there, the rows most of them
+    // reach (round ones overshoot flat ones by a pixel) -- drawn, measured and wiped)
+    const int sy = TIME_Y - 2, n = font_active() ? 10 : 1;
+    int tops[10], bots[10], m = 0;
+    for (int d = 0; d < n; d++) {
+      int l, t, r, b2;
+      save_rect(sy, false);
+      if (font_active()) font_draw_centered(FG_TIME, '0' + d, TIME_RIGHT - TIME_W / 2,
+                                            TIME_Y + (TIME_H + font_height(FG_TIME)) / 2, s_col[COL_MINUTES]);
+      else draw_digit(TIME_RIGHT - TIME_W, TIME_Y, TIME_W, TIME_H, 8, s_col[COL_MINUTES]);
+      if (saved_ink_of(sy, &s_col[COL_MINUTES], &l, &t, &r, &b2)) tops[m] = t, bots[m] = b2, m++;
+      save_rect(sy, true);
+    }
+    s_time_top = s_time_bottom = -1;
+    for (int c = 0, ct = 0, cb = 0; c < m; c++) {
+      int kt = 0, kb = 0;
+      for (int j = 0; j < m; j++) kt += tops[j] == tops[c], kb += bots[j] == bots[c];
+      if (kt > ct) ct = kt, s_time_top = tops[c];
+      if (kb > cb) cb = kb, s_time_bottom = bots[c];
+    }
   }
   draw_steps();
   use_digits(AREA_OTHER);
@@ -2104,42 +2185,6 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 }
 
 #define BATTERY_GAP 6  // the battery's least distance from the divider (and the screen's edge)
-// A rectangle of the framebuffer, kept while the battery is tried out on the LCD's background.
-#define SAVE_X 110
-#define SAVE_W (LCD_X + LCD_W - SAVE_X)
-#define SAVE_H 58
-static uint8_t s_save[SAVE_H][SAVE_W];
-static void save_rect(int y0, bool restore) {
-  for (int r = 0; r < SAVE_H; r++) {
-    const int y = y0 + r;
-    if (y < 0 || y >= PBL_DISPLAY_HEIGHT) continue;
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
-    for (int c = 0; c < SAVE_W; c++) {
-      const int x = SAVE_X + c;
-      if (x < row.min_x || x > row.max_x) continue;
-      if (restore) row.data[x] = s_save[r][c];
-      else s_save[r][c] = row.data[x], row.data[x] = s_lcd.argb;
-    }
-  }
-}
-// The ink drawn since save_rect (what isn't the LCD's background): its box, or false if none.
-static bool saved_ink(int y0, int *l, int *t, int *r, int *b) {
-  *l = *t = 1 << 14, *r = *b = -1;
-  for (int rr = 0; rr < SAVE_H; rr++) {
-    const int y = y0 + rr;
-    if (y < 0 || y >= PBL_DISPLAY_HEIGHT) continue;
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
-    for (int c = 0; c < SAVE_W; c++) {
-      const int x = SAVE_X + c;
-      if (x < row.min_x || x > row.max_x || row.data[x] == s_lcd.argb) continue;
-      if (x < *l) *l = x;
-      if (x > *r) *r = x;
-      if (y < *t) *t = y;
-      if (y > *b) *b = y;
-    }
-  }
-  return *r >= 0;
-}
 
 // A font glyph's inked columns, from its bitmap's left: [*l, *r], or false if blank.
 static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
@@ -2204,7 +2249,7 @@ static void draw_battery(GContext *ctx) {
   const int bottom = s_range_ink_bottom > 0 ? s_range_ink_bottom : row3_base(RANGE_DIGIT_H) - 1;
   const int min_left = ROW3_DIV_X + 2 + BATTERY_GAP, max_right = LCD_X + LCD_W - 1 - BATTERY_GAP;
   const int y0 = ROW3_LINE_Y;  // the saved rows: the panel's
-  const int px = SAVE_X + 2, pbase = y0 + SAVE_H - 4;  // where it's tried out
+  const int px = SAVE_X + 2, pbase = y0 + 54;  // where it's tried out (on screen in the panel's rows)
   // The sizes, largest first: the font groups with digits, or the 7-segment widths.
   static const FontGroup GROUPS[] = { FG_RANGE, FG_DATE, FG_WEEKDAY };
   const int sizes = font ? (int)ARRAY_LENGTH(GROUPS) : RANGE_DIGIT_W - 7 + 1;
