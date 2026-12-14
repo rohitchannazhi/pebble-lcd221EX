@@ -1940,7 +1940,7 @@ static void draw_icon(GContext *ctx, int x, int y, const char *const *rows, int 
 // 0% (and the weather recent): a pill in the label's colour with a raindrop and the percentage,
 // in the bezel font's smaller size. Returns whether it was drawn.
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
-static bool draw_rain_pill(GContext *ctx) {
+static bool draw_rain_pill(GContext *ctx, int left) {
   static const char *const DROP[] = { "...#...", "..###..", ".#####.", ".#####.", "#######", "#######", "#######",
                                       ".#####.", "..###.." };
   if (!rain_shown()) return false;
@@ -1949,9 +1949,9 @@ static bool draw_rain_pill(GContext *ctx) {
   enum { DROP_W = 7, PAD = 5, GAP = 3, H = 17, R = 5 };
   const int tw = bezel_text_width(BG_SMALL, text), w = PAD + DROP_W + GAP + tw + PAD;
   // In the middle of the bezel (below the Center tab edge's raised middle).
-  // (With no bottom bar, in the middle of the status row.)
+  // (With no bottom bar, in the status row from `left`, after the heart rate.)
   const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
-  const int x = (PBL_DISPLAY_WIDTH - w) / 2, y = panel_bar() ? STATUS_MID - H / 2 : top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
+  const int x = panel_bar() ? left : (PBL_DISPLAY_WIDTH - w) / 2, y = panel_bar() ? STATUS_MID - H / 2 : top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
   // Its text as on a lit indicator pill: black, except in a pill darker than dark gray, where it is
   // the case's colour, or white on a dark case.
   const GColor pill = s_col[COL_LABEL], bg = s_col[COL_CASE];
@@ -1994,16 +1994,17 @@ static void draw_bottom_bezel(GContext *ctx) {
       s_fb = NULL;
     }
   }
-  // While rain is possible in the next hour, the chance of rain in the middle.
-  draw_rain_pill(ctx);
+  // While rain is possible in the next hour, the chance of rain in the middle (in the status row,
+  // 8 px after the heart rate).
+  draw_rain_pill(ctx, 21 + bezel_text_width(BG_NORMAL, hr_text) + 8);
   // Bluetooth on the right, as far in as the heart on the left, only while the phone is not
   // connected (struck through), and in 12-hour time after noon a PM pill before it (or in its
   // place), each in its own colour.
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
-  // With no bottom bar, they're at the status row's right instead, Bluetooth right-aligned with the
-  // time (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
+  // With no bottom bar, they're at the status row's right instead, PM right-aligned with the time
+  // and Bluetooth before it (or Bluetooth right-aligned, with no PM) (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
   // LCD's colour.
   const bool lcd = panel_bar();
   const GColor under = lcd ? s_lcd : s_col[COL_CASE];
@@ -2013,7 +2014,9 @@ static void draw_bottom_bezel(GContext *ctx) {
   const bool show_pm = !is_24h() && s_now.tm_hour >= 12;
   const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
   const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
-  const int bt_x = lcd ? TIME_RIGHT - 9 : PBL_DISPLAY_WIDTH - 12 - 9, bt_mid = lcd ? STATUS_MID : mid;
+  const int pm_lcd_x = TIME_RIGHT - pill_w;  // (the PM pill's left, in the status row)
+  const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : show_pm ? pm_lcd_x - 7 - 9 : TIME_RIGHT - 9;
+  const int bt_mid = lcd ? STATUS_MID : mid;
   if (!s_connected) {
     const int top = bt_mid - (int)ARRAY_LENGTH(BT) / 2;
     draw_icon(ctx, bt_x, top, BT, ARRAY_LENGTH(BT), bt_c);
@@ -2030,7 +2033,7 @@ static void draw_bottom_bezel(GContext *ctx) {
   }
   if (show_pm) {
     // A pill filled in PM's colour, the letters in the case's, a little before BT.
-    const int w = pill_w, h = cap + 6, x = s_connected ? bt_x + 9 - w : bt_x - 7 - w, y = bt_mid - h / 2;
+    const int w = pill_w, h = cap + 6, x = lcd ? pm_lcd_x : s_connected ? bt_x + 9 - w : bt_x - 7 - w, y = bt_mid - h / 2;
     if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
     for (int yy = y; yy < y + h; yy++) {
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
