@@ -912,9 +912,12 @@ _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, n
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y (144 + (NO_BAR ? BAR_GAIN : 0))
-// The status row's middle (with no bottom bar), and the steps row's under it.
+// The status row's middle (with no bottom bar); the steps scale's left edge under it, and the heart
+// (13 px wide) centred over the scale (11 px wide), and the heart rate after it.
 #define STATUS_MID (BOX_TOP + WX_H + 12)  // (6 px under the weekday row)
-#define STEPS_ROW_MID (STATUS_MID + 18)
+#define STEPS_COL_X 2
+#define STATUS_HEART_X (STEPS_COL_X - 1)
+#define STATUS_HR_X (STATUS_HEART_X + 17)
 #define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
@@ -1071,22 +1074,39 @@ static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   char text[12];
   steps_text(text, sizeof(text));
-  // (With no bottom bar, 2 px further in, under the status row's heart; the count in full, level,
-  // in a row of its own under the status row, and the scale below it.)
-  const int sx = NO_BAR ? 2 : 0;
   if (NO_BAR) {
+    // A scale of 3 px cells between square brackets (their ends turned in), from under the status
+    // row to the time's bottom, lit from the bottom up to the goal; the count in full, upright, in
+    // its middle (the cells stopping 4 px short of it). Centred on the status row's heart.
     snprintf(text, sizeof(text), "%d", s_steps < 0 ? 0 : s_steps);
-    bezel_draw_text_on(BG_NORMAL, text, 4, STEPS_ROW_MID - BEZEL_CAP[BG_NORMAL] / 2, ink, s_lcd, DENSITY_FULL);
+    const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
+    const int top = STATUS_MID + 10, bottom = TIME_Y + TIME_H - 2;
+    const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_X, x1 = x0 + cap - 1, cx = x0 + cap / 2;
+    fill(x0, top, cap, 2, ink, false);
+    fill(x0, top + 2, 2, 3, ink, false);
+    fill(x1 - 1, top + 2, 2, 3, ink, false);
+    fill(x0, bottom - 1, cap, 2, ink, false);
+    fill(x0, bottom - 4, 2, 3, ink, false);
+    fill(x1 - 1, bottom - 4, 2, 3, ink, false);
+    const int st = top + 5, sb = bottom - 5, len = bezel_text_width(BG_SMALL, text);
+    const int gt = (st + sb - len) / 2 - 4, gb = gt + len + 8;  // the count's rows, and 4 px each side
+    const int span = sb - st, lit_top = sb - (s_steps <= 0 ? 0 : s_steps >= goal ? span : span * s_steps / goal);
+    for (int y = sb - 3; y >= st; y -= 4) {
+      if (y + 3 > gt && y < gb) continue;
+      const bool lit = y + 2 >= lit_top;
+      fill(cx - 2, y, 5, 3, lit ? ink : s_ghost, !lit);
+    }
+    bezel_draw_text_up(BG_SMALL, text, x0, gt + 4 + len, ink);
+    return;
   } else {
-    bezel_draw_text_up(BG_SMALL, text, 2 + sx, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
+    bezel_draw_text_up(BG_SMALL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
   }
   const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
-  // (With no bottom bar, below the steps row.)
-  const int top = NO_BAR ? STEPS_ROW_MID + 10 : BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
+  const int top = BOX_TOP + WX_H + 6, bottom = TIME_Y + TIME_H - 2, h = bottom - top;
   const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? h : h * s_steps / goal;
-  fill(3 + sx, top, 3, h - lit, s_ghost, true);
-  fill(3 + sx, bottom - lit, 3, lit, ink, false);
-  for (int k = 0; k <= 10; k++) fill(7 + sx, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
+  fill(3, top, 3, h - lit, s_ghost, true);
+  fill(3, bottom - lit, 3, lit, ink, false);
+  for (int k = 0; k <= 10; k++) fill(7, top + h * k / 10, k % 5 ? 2 : 4, 1, k % 5 ? s_ghost : ink, false);
 }
 
 static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r);
@@ -2002,16 +2022,16 @@ static void draw_bottom_bezel(GContext *ctx) {
     const GColor heart = s_col[COL_BADGE].argb == s_lcd.argb ? s_col[COL_WEEKDAY] : s_col[COL_BADGE];
     const GColor rate = s_col[COL_HEART].argb == s_lcd.argb ? s_col[COL_WEEKDAY] : s_col[COL_HEART];
     const int cap = BEZEL_CAP[BG_NORMAL];
-    draw_icon(ctx, 4, STATUS_MID - (int)ARRAY_LENGTH(HEART) / 2, HEART, ARRAY_LENGTH(HEART), heart);
+    draw_icon(ctx, STATUS_HEART_X, STATUS_MID - (int)ARRAY_LENGTH(HEART) / 2, HEART, ARRAY_LENGTH(HEART), heart);
     if ((s_fb = graphics_capture_frame_buffer(ctx))) {
-      bezel_draw_text_on(BG_NORMAL, hr_text, 21, STATUS_MID - cap / 2, rate, s_lcd, DENSITY_FULL);
+      bezel_draw_text_on(BG_NORMAL, hr_text, STATUS_HR_X, STATUS_MID - cap / 2, rate, s_lcd, DENSITY_FULL);
       graphics_release_frame_buffer(ctx, s_fb);
       s_fb = NULL;
     }
   }
   // While rain is possible in the next hour, the chance of rain in the middle (in the status row,
   // 8 px after the heart rate).
-  draw_rain_pill(ctx, 21 + bezel_text_width(BG_NORMAL, hr_text) + 8);
+  draw_rain_pill(ctx, STATUS_HR_X + bezel_text_width(BG_NORMAL, hr_text) + 8);
   // Bluetooth on the right, as far in as the heart on the left, only while the phone is not
   // connected (struck through), and in 12-hour time after noon a PM pill before it (or in its
   // place), each in its own colour.
