@@ -1,0 +1,44 @@
+# Working on LCD 221
+
+## Alignment is a requirement, not a request
+
+Every element must line up with its neighbours, every time, without being asked:
+
+- **Edges share lines.** Items stacked in a column share a left or right edge (measured by their
+  ink, not their glyph boxes). Items side by side share a baseline or bottom row. Something centred
+  over something else is centred on its ink.
+- **Clearance.** At least 4 px between unrelated elements (6 px between the battery and the
+  divider). Nothing may touch or overlap, in any digit style, at any time of day, with any value
+  (steps 0 to 6 digits, battery 5 to 100, temperatures with minus signs).
+- **Steady.** Positions must not jump as digits change. Align to a stable reference: the digit
+  box, or the rows most of a font's digits share. Do not align to the current digits' ink.
+- **Measure on the watch, not by guessing.** When a position depends on what a font draws, the
+  face draws it, measures it and wipes it (see `save_rect` / `saved_ink` in `src/c/main.c`).
+
+### Current layout (weather panel "part of the bottom bar", no bottom bar)
+
+- Left edge: weekday, heart (status row) and the time's first digit box all start at x 4.
+- Right edge (x 197): the steps scale, the status row's last item (PM, or Bluetooth), the battery
+  digits and its %.
+- The steps scale's brackets are level with the time's top and bottom rows.
+- The battery stands on the low / high / feels-like digits' bottom row.
+
+## Check before showing a preview
+
+Run the checks in `tools/check` (see its README) across all 14 digit styles, 12 and 24 hour,
+several times (00:00, 01:47, 11:11, 20:08, 23:59) and extreme values. Fix anything they flag,
+then look at a zoomed render. Do not show the user a layout you haven't measured.
+
+Always include the standard themes in previews: the user's watch (bebas, 12h, silver, triangles,
+tab edge, custom colors, ColMinutes 0xAA5555, ColBadge 0xFF0000, weather panel part of the bottom
+bar), the black case default, and the black case inverted.
+
+## Workflow
+
+- Previews go to the scratchpad, not the repo.
+- Commit locally; push to main only when the user says "push". After the push, wait for the
+  GitHub Actions build, download `LCD221.pbw` from the "build" release and send it to the user.
+- `tools/preview/build.sh` rebuilds the WebAssembly preview (`src/pkjs/preview-data.js`); commit
+  it with the C change.
+- The Pebble SDK builds with -Werror: compile `tools/preview/preview.c` with clang
+  `-Wall -Wextra` before pushing.

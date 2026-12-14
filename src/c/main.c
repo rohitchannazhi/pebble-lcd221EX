@@ -907,17 +907,20 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 #define TIME_W 35
 #define TIME_H 74
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
-#define STEPS_W 15      // the steps column, left of the time
+// The steps column, left of the time (with no bottom bar, the steps are right of it instead: the
+// time starts at the weekday's and the heart's left edge).
+#define STEPS_W (NO_BAR ? 2 : 15)
 #define TIME_RIGHT (STEPS_W + 140 + TIME_W)  // the time's right edge (its last digit box's)
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y (144 + (NO_BAR ? BAR_GAIN : 0))
-// The status row's middle (with no bottom bar); the steps scale's left edge under it, and the heart
-// (13 px wide) centred over the scale (11 px wide), and the heart rate after it.
+// The status row's middle (with no bottom bar); the heart at its left, level with the weekday and
+// the time, the heart rate after it; the steps scale at the right, its right edge (inclusive) level
+// with the status row's last item's.
 #define STATUS_MID (BOX_TOP + WX_H + 12)  // (6 px under the weekday row)
-#define STEPS_COL_X 2
-#define STATUS_HEART_X (STEPS_COL_X - 1)
+#define STATUS_HEART_X 4
 #define STATUS_HR_X (STATUS_HEART_X + 17)
+#define STEPS_COL_RIGHT (LCD_X + LCD_W - 3)
 #define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
 // Bezels: the top of the bezel font's capitals at its full size in each bezel, where the icons
@@ -1083,12 +1086,12 @@ static void draw_steps(void) {
   if (NO_BAR) {
     // A scale of 3 px cells between square brackets (their ends turned in), level with the time's
     // top and bottom (time_rows), lit from the bottom up to the goal; the count in full, upright, in
-    // its middle (the cells stopping 4 px short of it). Centred on the status row's heart.
+    // its middle (the cells stopping 4 px short of it). At the right, under the status row's end.
     snprintf(text, sizeof(text), "%d", s_steps < 0 ? 0 : s_steps);
     const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
     int top, bottom;
     time_rows(&top, &bottom);
-    const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_X, x1 = x0 + cap - 1, cx = x0 + cap / 2;
+    const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1, cx = x0 + cap / 2;
     fill(x0, top, cap, 2, ink, false);
     fill(x0, top + 2, 2, 3, ink, false);
     fill(x1 - 1, top + 2, 2, 3, ink, false);
@@ -1138,7 +1141,7 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  static const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, TIME_RIGHT - TIME_W };
+  const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, TIME_RIGHT - TIME_W };
   const int colon_x = STEPS_W + 85;
   enum { FONT_TIME_DX = 0 };
   // (PM is on the bottom bezel, beside BT.)
@@ -2119,8 +2122,8 @@ static void draw_bottom_bezel(GContext *ctx) {
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
-  // With no bottom bar, they're at the status row's right instead, PM right-aligned with the time
-  // and Bluetooth before it (or Bluetooth right-aligned, with no PM) (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
+  // With no bottom bar, they're at the status row's right instead, PM right-aligned with the steps
+  // scale and Bluetooth before it (or Bluetooth right-aligned, with no PM) (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
   // LCD's colour.
   const bool lcd = panel_bar();
   const GColor under = lcd ? s_lcd : s_col[COL_CASE];
@@ -2130,8 +2133,8 @@ static void draw_bottom_bezel(GContext *ctx) {
   const bool show_pm = !is_24h() && s_now.tm_hour >= 12;
   const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
   const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
-  const int pm_lcd_x = TIME_RIGHT - pill_w;  // (the PM pill's left, in the status row)
-  const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : show_pm ? pm_lcd_x - 7 - 9 : TIME_RIGHT - 9;
+  const int pm_lcd_x = STEPS_COL_RIGHT + 1 - pill_w;  // (the PM pill's left, in the status row)
+  const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : show_pm ? pm_lcd_x - 7 - 9 : STEPS_COL_RIGHT + 1 - 9;
   const int bt_mid = lcd ? STATUS_MID : mid;
   if (!s_connected) {
     const int top = bt_mid - (int)ARRAY_LENGTH(BT) / 2;
@@ -2245,9 +2248,12 @@ static void draw_battery(GContext *ctx) {
   snprintf(text, sizeof(text), "%d", s_battery.charge_percent);
   const bool font = font_active();
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  const int right = s_time_ink_right > 0 ? s_time_ink_right - 1 : TIME_RIGHT - 1;  // (inclusive)
+  // (With no bottom bar, the right edge is the steps scale's, the status row's and the screen's
+  // margin: on it instead of the time's.)
+  const int right = NO_BAR ? STEPS_COL_RIGHT : s_time_ink_right > 0 ? s_time_ink_right - 1 : TIME_RIGHT - 1;
   const int bottom = s_range_ink_bottom > 0 ? s_range_ink_bottom : row3_base(RANGE_DIGIT_H) - 1;
-  const int min_left = ROW3_DIV_X + 2 + BATTERY_GAP, max_right = LCD_X + LCD_W - 1 - BATTERY_GAP;
+  const int min_left = ROW3_DIV_X + 2 + BATTERY_GAP;
+  const int max_right = NO_BAR ? STEPS_COL_RIGHT : LCD_X + LCD_W - 1 - BATTERY_GAP;
   const int y0 = ROW3_LINE_Y;  // the saved rows: the panel's
   const int px = SAVE_X + 2, pbase = y0 + 54;  // where it's tried out (on screen in the panel's rows)
   // The sizes, largest first: the font groups with digits, or the 7-segment widths.
@@ -2284,9 +2290,20 @@ static void draw_battery(GContext *ctx) {
   // (Tried again where it goes: dotted digits' dots fall on a grid, so their ink can move a pixel.)
   int fx = px + x_right - k.r, fbase = pbase + bottom - k.b;
   const char *const shown = full ? "FULL" : text;
-  const InkBox k2 = try_battery(shown, font, g, w, tight, fx, fbase, y0, ink);
-  if (k2.any) fx += x_right - k2.r, fbase += bottom - k2.b, k = k2, k.t += bottom - k2.b;
-  else k.t += bottom - k.b;
+  // (Until it lands: a dotted digit's dots can jump a pixel with each move.)
+  k.t += bottom - k.b;
+  for (int tries = 0; tries < 4; tries++) {
+    const InkBox k2 = try_battery(shown, font, g, w, tight, fx, fbase, y0, ink);
+    if (!k2.any || (k2.r == x_right && k2.b == bottom)) {
+      if (k2.any) k = k2;
+      break;
+    }
+    fx += x_right - k2.r > 0 ? 1 : x_right - k2.r < 0 ? -1 : 0;
+    fbase += bottom - k2.b > 0 ? 1 : bottom - k2.b < 0 ? -1 : 0;
+    if (tries == 0) fx += x_right - k2.r - (x_right - k2.r > 0 ? 1 : x_right - k2.r < 0 ? -1 : 0),
+                    fbase += bottom - k2.b - (bottom - k2.b > 0 ? 1 : bottom - k2.b < 0 ? -1 : 0);
+    k = k2, k.t += bottom - k2.b;
+  }
   draw_battery_digits(shown, font, g, w, tight, fx, fbase, ink);
   if (full) {
     graphics_release_frame_buffer(ctx, s_fb);
