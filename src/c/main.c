@@ -55,7 +55,7 @@ enum { UNIT_AUTO = 0, UNIT_C = 1, UNIT_F = 2 };
 enum { DIGITS_SEGMENT = 0, DIGITS_DOTTED = 1, DIGITS_HOLLOW = 2, DIGITS_ICEBERG = 3, DIGITS_MODERN_LIGHT = 4,
        DIGITS_MATRIX = 5, DIGITS_MATRIX_DOTTED = 6, DIGITS_MODERN_BOLD = 7, DIGITS_CLASSIC_BOLD = 8,
        DIGITS_BEBAS = 9, DIGITS_QUANTICO = 10, DIGITS_TEKO = 11, DIGITS_ORBITRON = 12, DIGITS_SQUADA = 13,
-       DIGITS_COUNT };
+       DIGITS_BLOCKY = 14, DIGITS_COUNT };
 // Divider line styles.
 enum { LINES_SOLID = 0, LINES_SEGMENTED = 1, LINES_RULER = 2, LINES_BRACKETS = 3, LINES_HUD = 4, LINES_COUNT };
 
@@ -198,7 +198,9 @@ static bool s_night;                 // night mode's colours (and digits) are on
 // The digit style to draw: the chosen one, or at night (night mode) the Night digit style; with
 // that left as the day's, the dotted ones (too faint in the night colours) become the 7-segment
 // digits. (The settings themselves stay: the day's style is back at sunrise.)
-static bool dotted_style(int st) { return st == DIGITS_DOTTED || st == DIGITS_MATRIX || st == DIGITS_MATRIX_DOTTED; }
+static bool dotted_style(int st) {
+  return st == DIGITS_DOTTED || st == DIGITS_MATRIX || st == DIGITS_MATRIX_DOTTED || st == DIGITS_BLOCKY;
+}
 static int digit_style(void) {
   const int st = s_settings.digit_style;
   if (!s_night) return st;
@@ -501,13 +503,28 @@ static const char *const MATRIX_DIGITS_5X5[] = {
   ".###.#....####.#...#.###.", "#####....#...#...#...#...", ".###.#...#.###.#...#.###.",
   ".###.#...#.####....#.###.",
 };
+// "Blocky dot matrix": the same dots, in bold blocky 5x7 digits (strokes two dots wide), as in
+// the digitalcuff face's Bold clock.
+static const char *const BLOCKY_DIGITS[] = {  // 0-9, then the minus
+  "#######.####.####.####.####.#######", "..##..###...##...##...##...##..####",
+  "#####...##...#########...##...#####", "#####...##...##.####...##...#######",
+  "##.####.####.#######...##...##...##", "#######...##...#####...##...#######",
+  "#######...##...#######.####.#######", "#####...##...##..##...##..##...##..",
+  "#######.####.#########.####.#######", "#######.####.#######...##...#######",
+  "...............#####...............",
+};
 _Static_assert(sizeof(".###.#...##...##...##...##...#.###.") == 36, "5x7 glyphs are 35 dots");
+static const char *const *s_matrix_digits = MATRIX_DIGITS;  // the 5x7 digits in use (see use_digits)
+static bool s_blocky;  // Blocky dot matrix: its 1 is as wide as the other digits
 
 // A 5x7 digit filling the box (dots about two thirds of their spacing wide, nearly as tall as it);
 // unlit dots as ghosts unless `ghosts` is false.
 static void draw_matrix_digit(int x, int y, int w, int h, int value, GColor ink, bool ghosts) {
-  const char *bits = (value >= 0 && value <= DIGIT_MINUS) ? MATRIX_DIGITS[value] : NULL;
-  const int px = w / 5, py = h / 7, dw = px - (px >= 6 ? 2 : 1), dh = py - (py >= 8 ? 2 : 1);
+  const char *bits = (value >= 0 && value <= DIGIT_MINUS) ? s_matrix_digits[value] : NULL;
+  const int px = w / 5, py = h / 7;
+  // (Blocky digits too small for gaps between their dots, 3 px or less apart: solid blocks.)
+  const bool solid = s_blocky && px <= 3;
+  const int dw = solid ? px : px - (px >= 6 ? 2 : 1), dh = solid ? py : py - (py >= 8 ? 2 : 1);
   x += (w - (5 * px - (px - dw))) / 2;
   y += (h - (7 * py - (py - dh))) / 2;
   if (ghosts) {
@@ -531,13 +548,15 @@ static bool modern_row(void) {
 // Dot-matrix weekday letters and day of the month (5x5).
 static bool matrix_row(void) {
   const int st = digit_style();
-  return st == DIGITS_MATRIX || st == DIGITS_MATRIX_DOTTED || st == DIGITS_DOTTED;
+  return st == DIGITS_MATRIX || st == DIGITS_MATRIX_DOTTED || st == DIGITS_DOTTED || st == DIGITS_BLOCKY;
 }
 
 // Sets what draw_digit draws in an area, by digit style.
 static void use_digits(DigitArea area) {
   const int st = digit_style();
-  s_matrix = st == DIGITS_MATRIX || (st == DIGITS_MATRIX_DOTTED && area != AREA_TIME);
+  s_matrix = st == DIGITS_MATRIX || st == DIGITS_BLOCKY || (st == DIGITS_MATRIX_DOTTED && area != AREA_TIME);
+  s_blocky = st == DIGITS_BLOCKY;
+  s_matrix_digits = s_blocky ? BLOCKY_DIGITS : MATRIX_DIGITS;
   s_shapes = st == DIGITS_MODERN_LIGHT ? &SHAPES_LIGHT
       : (st == DIGITS_MODERN_BOLD || (st == DIGITS_HOLLOW && area == AREA_DAY)) ? &SHAPES_BOLD : &SHAPES_CLASSIC;
   s_fill = (st == DIGITS_DOTTED || (st == DIGITS_MATRIX_DOTTED && area == AREA_TIME)) ? FILL_DOTS
@@ -1375,7 +1394,7 @@ static void draw_small_letters(int x, int y, const char *text, GColor ink) {
 // Numbers made of only the digits they have, lit (no unlit 8s, whatever "Show unlit segments"
 // says: they would only take up room where the number of digits changes), each `w` px wide and
 // 2 px apart, except a narrow 1 (its segments, or dots, are on the right of a full-width digit).
-static int one_width(int w) { return s_matrix ? 3 * (w / 5) - 1 : 5; }
+static int one_width(int w) { return s_blocky ? w : s_matrix ? 3 * (w / 5) - 1 : 5; }
 
 static int number_width(const char *text, int w) {
   int total = -2;
@@ -1387,8 +1406,8 @@ static void draw_number(int x, int y, int w, int h, const char *text, GColor ink
   const bool ghosts = s_settings.ghosts;
   s_settings.ghosts = false;
   for (int k = 0; text[k]; k++) {
-    if (text[k] == '1' && s_matrix) draw_matrix_sign(x, y, h, true, w / 5, ink);
-    else if (text[k] == '1') draw_segments(x + one_width(w) - w, y, w, h, SEG_B | SEG_C, SEG_B | SEG_C, ink);
+    if (text[k] == '1' && s_matrix && !s_blocky) draw_matrix_sign(x, y, h, true, w / 5, ink);
+    else if (text[k] == '1' && !s_blocky) draw_segments(x + one_width(w) - w, y, w, h, SEG_B | SEG_C, SEG_B | SEG_C, ink);
     else draw_digit(x, y, w, h, text[k] == '-' ? DIGIT_MINUS : text[k] - '0', ink);
     x += (text[k] == '1' ? one_width(w) : w) + 2;
   }
@@ -2465,6 +2484,7 @@ static uint8_t parse_digit_style(const char *name) {
     { "light", DIGITS_MODERN_LIGHT }, { "bold", DIGITS_MODERN_BOLD }, { "matrix", DIGITS_MATRIX },
     { "matrixdot", DIGITS_MATRIX_DOTTED }, { "classicbold", DIGITS_CLASSIC_BOLD }, { "bebas", DIGITS_BEBAS },
     { "quantico", DIGITS_QUANTICO }, { "teko", DIGITS_TEKO }, { "orbitron", DIGITS_ORBITRON }, { "squada", DIGITS_SQUADA },
+    { "blocky", DIGITS_BLOCKY },
   };
   for (unsigned i = 0; i < ARRAY_LENGTH(STYLES); i++) {
     if (strcmp(name, STYLES[i].name) == 0) return STYLES[i].style;

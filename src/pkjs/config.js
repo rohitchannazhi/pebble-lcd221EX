@@ -155,6 +155,7 @@ module.exports = [
           { "label": "Modern Bold", "value": "bold" },
           { "label": "Dot matrix", "value": "matrix" },
           { "label": "Dot matrix, dotted clock", "value": "matrixdot" },
+          { "label": "Blocky dot matrix", "value": "blocky" },
           { "label": "Angular (based on Iceberg)", "value": "iceberg" },
           { "label": "Bebas Neue", "value": "bebas" },
           { "label": "Teko", "value": "teko" },
