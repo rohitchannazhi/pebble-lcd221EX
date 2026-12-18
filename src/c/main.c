@@ -524,6 +524,18 @@ static void draw_matrix_digit(int x, int y, int w, int h, int value, GColor ink,
   const int px = w / 5, py = h / 7;
   // (Blocky digits too small for gaps between their dots, 3 px or less apart: solid blocks.)
   const bool solid = s_blocky && px <= 3;
+  if (s_blocky && !solid) {  // finer: each of the 5x7 cells as 2x2 dots (a 10x14 grid filling the box)
+    for (int j = 0; j < 14; j++) {
+      const int y0 = y + j * h / 14, y1 = y + (j + 1) * h / 14 - 1;
+      for (int i = 0; i < 10; i++) {
+        const int x0 = x + i * w / 10, x1 = x + (i + 1) * w / 10 - 1;
+        const bool lit = bits && bits[j / 2 * 5 + i / 2] == '#';
+        if (!lit && !(ghosts && s_settings.ghosts)) continue;
+        fill(x0, y0, x1 - x0, y1 - y0, lit ? ink : s_ghost, !lit);
+      }
+    }
+    return;
+  }
   const int dw = solid ? px : px - (px >= 6 ? 2 : 1), dh = solid ? py : py - (py >= 8 ? 2 : 1);
   x += (w - (5 * px - (px - dw))) / 2;
   y += (h - (7 * py - (py - dh))) / 2;
@@ -1216,7 +1228,10 @@ static void draw_time(void) {
   }
   for (int k = 0; k < 2 && !s_quiet; k++) {
     const int cy = ty + (k ? dot2 : dot1) - dot / 2;
-    if (s_fill == FILL_DOTS) {
+    if (s_blocky) {  // (each dot 2x2 of the Blocky digits' fine dots, on their pitch)
+      const int pxw = tw / 10, pyh = th / 14, cx = colon_x + (dot - 2 * pxw) / 2, cy2 = cy + (dot - 2 * pyh) / 2;
+      for (int i = 0; i < 4; i++) fill(cx + i % 2 * pxw, cy2 + i / 2 * pyh, pxw - 1, pyh - 1, s_col[COL_COLON], false);
+    } else if (s_fill == FILL_DOTS) {
       for (int i = 0; i < 9; i++) fill(colon_x + i % 3 * 3 - 1, cy + i / 3 * 3 - 1, 2, 2, s_col[COL_COLON], false);
     } else {
       fill(colon_x, cy, dot, dot, s_col[COL_COLON], false);
