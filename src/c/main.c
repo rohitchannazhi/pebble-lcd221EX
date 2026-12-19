@@ -1104,9 +1104,10 @@ static void steps_text(char *text, size_t n) {
 #define STEPS_GOAL_DEFAULT 10000
 static int weekday_x(void) { return NO_BAR ? 4 : 2 + BEZEL_CAP[BG_SMALL] + 9; }  // (no bar: steps elsewhere)
 
+static int s_temp_ink_bottom = -1;  // the temperature's ink's bottom row as last drawn, or -1
 // The time's top and bottom rows, steady whatever the digits (the steps scale's brackets line up
 // with them): measured on digits drawn and wiped in its last place (see draw_lcd).
-static int s_time_top = -1, s_time_bottom = -1;
+static int s_time_top = -1, s_time_bottom = -1, s_time_right = -1;  // (s_time_right inclusive)
 static void time_rows(int *top, int *bottom) {
   *top = s_time_top >= 0 ? s_time_top : TIME_Y, *bottom = s_time_bottom >= 0 ? s_time_bottom : TIME_Y + TIME_H - 1;
 }
@@ -1115,13 +1116,15 @@ static void draw_steps(void) {
   char text[12];
   steps_text(text, sizeof(text));
   if (NO_BAR) {
-    // A scale of 3 px cells between square brackets (their ends turned in), level with the time's
-    // top and bottom (time_rows), lit from the bottom up to the goal; the count in full, upright, in
-    // its middle (the cells stopping 4 px short of it). At the right, under the status row's end.
+    // A scale of 3 px cells between square brackets (their ends turned in), from 4 px under the
+    // temperature down to level with the time's bottom (time_rows), lit from the bottom up to the
+    // goal; the count in full, upright, in its middle (the cells stopping 4 px short of it). At the
+    // right edge, which the temperature, the battery and its % share.
     snprintf(text, sizeof(text), "%d", s_steps < 0 ? 0 : s_steps);
     const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
     int top, bottom;
     time_rows(&top, &bottom);
+    top = (s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1) + 5;  // (from 4 px under the temperature)
     const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1, cx = x0 + cap / 2;
     fill(x0, top, cap, 2, ink, false);
     fill(x0, top + 2, 2, 3, ink, false);
@@ -1772,6 +1775,9 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 // picture while there is no recent weather). It reaches below the weekday, down to WX_H.
 // The temperature's left edge in the top row: its digits ending before the degree mark (in a
 // font, or lit segments or dots 16 px wide), with a minus only below zero.
+// With no bottom bar, the temperature (its degree mark) ends on the right edge the steps scale, the
+// status row and the battery share; otherwise on the time's.
+#define TEMP_DX (NO_BAR ? STEPS_COL_RIGHT - 190 : 0)
 static int top_temp_start(void) {
   const bool valid = weather_valid();
   const int temp = display_temp(s_weather.temp);
@@ -1779,11 +1785,11 @@ static int top_temp_start(void) {
   if (font_active()) {
     if (valid) snprintf(text, sizeof(text), "%d", temp);
     else snprintf(text, sizeof(text), "--");
-    return 182 - font_text_width(FG_RANGE, text);
+    return 182 + TEMP_DX - font_text_width(FG_RANGE, text);
   }
   if (valid) snprintf(text, sizeof(text), "%d", abs(temp));
   else snprintf(text, sizeof(text), "--");
-  return 182 - number_width(text, 16) - (valid && temp < 0 ? 9 : 0);
+  return 182 + TEMP_DX - number_width(text, 16) - (valid && temp < 0 ? 9 : 0);
 }
 
 static void draw_weather_box(void) {
@@ -1840,14 +1846,14 @@ static void draw_weather_box(void) {
   }
   if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
     font_draw_text(FG_RANGE, text, start, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
-    draw_dots(184, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+    draw_dots(184 + TEMP_DX, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
   }
   // In segments or dots: a minus only below zero, then lit digits 16 px wide (a narrow 1).
   if (neg && s_matrix) draw_matrix_sign(start, y, h, false, 3, ink);
   else if (neg) draw_segments(start, y, 7, h, SEG_G, SEG_G, ink);
   draw_number(start + (neg ? 9 : 0), y, 16, h, text, ink);
-  draw_dots(184, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+  draw_dots(184 + TEMP_DX, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
 }
 
 // The dotted LCD background: the unlit segments' colour on a quarter of the background's pixels
@@ -2033,25 +2039,25 @@ static void draw_lcd(void) {
     // (its rows: an 8 in the last digit's box, or in a font each digit there, the rows most of them
     // reach (round ones overshoot flat ones by a pixel) -- drawn, measured and wiped)
     const int sy = TIME_Y - 2, n = font_active() ? 10 : 1;
-    int tops[10], bots[10], m = 0;
+    int tops[10], bots[10], rights[10], m = 0;
     for (int d = 0; d < n; d++) {
       int l, t, r, b2;
       save_rect(sy, false);
       if (font_active()) font_draw_centered(FG_TIME, '0' + d, TIME_RIGHT - TIME_W / 2,
                                             TIME_Y + (TIME_H + font_height(FG_TIME)) / 2, s_col[COL_MINUTES]);
       else draw_digit(TIME_RIGHT - TIME_W, TIME_Y, TIME_W, TIME_H, 8, s_col[COL_MINUTES]);
-      if (saved_ink_of(sy, &s_col[COL_MINUTES], &l, &t, &r, &b2)) tops[m] = t, bots[m] = b2, m++;
+      if (saved_ink_of(sy, &s_col[COL_MINUTES], &l, &t, &r, &b2)) tops[m] = t, bots[m] = b2, rights[m] = r, m++;
       save_rect(sy, true);
     }
-    s_time_top = s_time_bottom = -1;
-    for (int c = 0, ct = 0, cb = 0; c < m; c++) {
-      int kt = 0, kb = 0;
-      for (int j = 0; j < m; j++) kt += tops[j] == tops[c], kb += bots[j] == bots[c];
+    s_time_top = s_time_bottom = s_time_right = -1;
+    for (int c = 0, ct = 0, cb = 0, cr = 0; c < m; c++) {
+      int kt = 0, kb = 0, kr = 0;
+      for (int j = 0; j < m; j++) kt += tops[j] == tops[c], kb += bots[j] == bots[c], kr += rights[j] == rights[c];
       if (kt > ct) ct = kt, s_time_top = tops[c];
       if (kb > cb) cb = kb, s_time_bottom = bots[c];
+      if (kr > cr) cr = kr, s_time_right = rights[c];
     }
   }
-  draw_steps();
   use_digits(AREA_OTHER);
   draw_weather_panel();
   draw_rules();
@@ -2071,7 +2077,15 @@ static void draw_lcd(void) {
   s_col[COL_TOP_RIGHT] = text;
   s_col[COL_RULES] = rules;
   s_text_bg = (GColor){ .argb = 0 };
-  draw_weather_box();
+  {  // (and where the temperature's ink ends at the bottom: the steps scale's top keeps 4 px under it)
+    static uint32_t a[SIG_MAX], b[SIG_MAX];
+    const int x0 = top_temp_start() - 12, h = BOX_TOP + WX_H + 26;
+    rect_sigs(x0, 0, LCD_X + LCD_W - x0, h, false, a);
+    draw_weather_box();
+    rect_sigs(x0, 0, LCD_X + LCD_W - x0, h, false, b);
+    s_temp_ink_bottom = last_changed(a, b, h);
+  }
+  draw_steps();  // (after the time and the temperature: it lines up with both)
   if (s_settings.lcd_dots) draw_lcd_dots();
 }
 
@@ -2156,8 +2170,8 @@ static void draw_bottom_bezel(GContext *ctx) {
   static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
-  // With no bottom bar, they're at the status row's right instead, PM right-aligned with the steps
-  // scale and Bluetooth before it (or Bluetooth right-aligned, with no PM) (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
+  // With no bottom bar, they're at the status row's right instead, PM right-aligned with the time
+  // (the steps scale runs beside) and Bluetooth before it (or Bluetooth right-aligned, with no PM) (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
   // LCD's colour.
   const bool lcd = panel_bar();
   const GColor under = lcd ? s_lcd : s_col[COL_CASE];
@@ -2167,8 +2181,9 @@ static void draw_bottom_bezel(GContext *ctx) {
   const bool show_pm = !is_24h() && s_now.tm_hour >= 12;
   const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
   const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
-  const int pm_lcd_x = STEPS_COL_RIGHT + 1 - pill_w;  // (the PM pill's left, in the status row)
-  const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : show_pm ? pm_lcd_x - 7 - 9 : STEPS_COL_RIGHT + 1 - 9;
+  const int st_right = s_time_right >= 0 ? s_time_right + 1 : TIME_RIGHT;  // (the time's steady right edge: the steps scale is beside)
+  const int pm_lcd_x = st_right - pill_w;  // (the PM pill's left, in the status row)
+  const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : show_pm ? pm_lcd_x - 7 - 9 : st_right - 9;
   const int bt_mid = lcd ? STATUS_MID : mid;
   if (!s_connected) {
     const int top = bt_mid - (int)ARRAY_LENGTH(BT) / 2;
@@ -2222,6 +2237,7 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 }
 
 #define BATTERY_GAP 6  // the battery's least distance from the divider (and the screen's edge)
+#define BATTERY_PCT_GAP 3  // between the % and the digits under it
 
 // A font glyph's inked columns, from its bitmap's left: [*l, *r], or false if blank.
 static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
@@ -2344,13 +2360,13 @@ static void draw_battery(GContext *ctx) {
     s_fb = NULL;
     return;
   }
-  // The %: tried out the same way, then right-aligned with the digits, 5 px over them.
+  // The %: tried out the same way, then right-aligned with the digits, BATTERY_PCT_GAP px over them.
   save_rect(y0, false);
   bezel_draw_text_on(BG_SMALL, "%", px, y0 + 2, ink, s_lcd, DENSITY_FULL);
   int pl, pt, pr, pb;
   const bool any = saved_ink(y0, &pl, &pt, &pr, &pb);
   save_rect(y0, true);
-  if (any) bezel_draw_text_on(BG_SMALL, "%", px + x_right - pr, y0 + 2 + (k.t - 5) - pb, ink, s_lcd, DENSITY_FULL);
+  if (any) bezel_draw_text_on(BG_SMALL, "%", px + x_right - pr, y0 + 2 + (k.t - BATTERY_PCT_GAP) - pb, ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
