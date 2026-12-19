@@ -1104,55 +1104,57 @@ static void steps_text(char *text, size_t n) {
 #define STEPS_GOAL_DEFAULT 10000
 static int weekday_x(void) { return NO_BAR ? 4 : 2 + BEZEL_CAP[BG_SMALL] + 9; }  // (no bar: steps elsewhere)
 
-static int s_temp_ink_bottom = -1;  // the temperature's ink's bottom row as last drawn, or -1
+static int s_temp_ink_bottom = -1, s_temp_ink_top = -1;  // the temperature's ink's bottom row as last drawn, or -1
 // The time's top and bottom rows, steady whatever the digits (the steps scale's brackets line up
 // with them): measured on digits drawn and wiped in its last place (see draw_lcd).
 static int s_time_top = -1, s_time_bottom = -1, s_time_right = -1;  // (s_time_right inclusive)
 static void time_rows(int *top, int *bottom) {
   *top = s_time_top >= 0 ? s_time_top : TIME_Y, *bottom = s_time_bottom >= 0 ? s_time_bottom : TIME_Y + TIME_H - 1;
 }
+static void save_rect(int y0, bool restore);
+static bool saved_ink(int y0, int *l, int *t, int *r, int *b);
+static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, int *b);
 static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   char text[12];
   steps_text(text, sizeof(text));
   if (NO_BAR) {
-    // A scale of 3 px cells between square brackets (their ends turned in), from 4 px under the
-    // temperature down to level with the time's bottom (time_rows), lit from the bottom up to the
-    // goal; the count in full, upright, in its middle (the cells stopping 4 px short of it). At the
-    // right edge, which the temperature, the battery and its % share.
+    // The count in full, upright, at the right edge (which the temperature, the battery and its %
+    // share), its ink from the temperature's top (drawn, measured by its solid ink and wiped first),
+    // in the smaller digits if that keeps it beside the temperature. Under it a scale of 3 px cells
+    // between square brackets (their ends turned in), from 4 px under the temperature, or under the
+    // count when that is longer (from 10,000 steps), down to level with the time's bottom
+    // (time_rows); lit from the bottom up to the goal.
     snprintf(text, sizeof(text), "%d", s_steps < 0 ? 0 : s_steps);
     const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
     int top, bottom;
     time_rows(&top, &bottom);
-    top = (s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1) + 5;  // (from 4 px under the temperature)
     const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1, cx = x0 + cap / 2;
+    const int t0 = s_temp_ink_top >= 0 ? s_temp_ink_top : BOX_TOP;
+    const int tb = s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1;
+    BezelGroup g = BG_SMALL;
+    if (bezel_text_width(BG_SMALL, text) > tb - t0 + 1 && bezel_text_width(BG_TINY, text) <= tb - t0 + 1) g = BG_TINY;
+    const int len = bezel_text_width(g, text), gx = x0 + (cap - BEZEL_CAP[g]) / 2;
+    int l, t, r, b;
+    save_rect(0, false);
+    bezel_draw_text_up(g, text, gx, t0 + len, ink);
+    const bool any = saved_ink_of(0, &ink, &l, &t, &r, &b);
+    save_rect(0, true);
+    const int dy = any ? t0 - t : 0;
+    bezel_draw_text_up(g, text, gx + (any ? x1 - r : 0), t0 + len + dy, ink);
+    top = (any && b + dy > tb ? b + dy : tb) + 5;
     fill(x0, top, cap, 2, ink, false);
     fill(x0, top + 2, 2, 3, ink, false);
     fill(x1 - 1, top + 2, 2, 3, ink, false);
     fill(x0, bottom - 1, cap, 2, ink, false);
     fill(x0, bottom - 4, 2, 3, ink, false);
     fill(x1 - 1, bottom - 4, 2, 3, ink, false);
-    // (A count too long for the room between the brackets, with a cell and 4 px gaps each side, in
-    // the smaller digits; too long for that too (a short time font, six digits), short (128K).
-    // Centred across the column.)
-    const int st = top + 5, sb = bottom - 5;
-    BezelGroup g = BG_SMALL;
-    if (bezel_text_width(BG_SMALL, text) + 16 > sb - st) {
-      g = BG_TINY;
-      if (bezel_text_width(BG_TINY, text) + 4 > sb - st) {  // (BG_TINY has digits only: no K)
-        steps_text(text, sizeof(text));
-        g = BG_SMALL;
-      }
-    }
-    const int len = bezel_text_width(g, text);
-    const int gt = (st + sb - len) / 2 - 4, gb = gt + len + 8;  // the count's rows, and 4 px each side
-    const int span = sb - st, lit_top = sb - (s_steps <= 0 ? 0 : s_steps >= goal ? span : span * s_steps / goal);
+    const int st = top + 5, sb = bottom - 5, span = sb - st;
+    const int lit_top = sb - (s_steps <= 0 ? 0 : s_steps >= goal ? span : span * s_steps / goal);
     for (int y = sb - 3; y >= st; y -= 4) {
-      if (y + 3 > gt && y < gb) continue;
       const bool lit = y + 2 >= lit_top;
       fill(cx - 2, y, 5, 3, lit ? ink : s_ghost, !lit);
     }
-    bezel_draw_text_up(g, text, x0 + (cap - BEZEL_CAP[g]) / 2, gt + 4 + len, ink);
     return;
   } else {
     bezel_draw_text_up(BG_SMALL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
@@ -1777,7 +1779,7 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 // font, or lit segments or dots 16 px wide), with a minus only below zero.
 // With no bottom bar, the temperature (its degree mark) ends on the right edge the steps scale, the
 // status row and the battery share; otherwise on the time's.
-#define TEMP_DX (NO_BAR ? STEPS_COL_RIGHT - 190 : 0)
+#define TEMP_DX (NO_BAR ? (s_time_right >= 0 ? s_time_right : TIME_RIGHT - 1) - 190 : 0)
 static int top_temp_start(void) {
   const bool valid = weather_valid();
   const int temp = display_temp(s_weather.temp);
@@ -2079,11 +2081,13 @@ static void draw_lcd(void) {
   s_text_bg = (GColor){ .argb = 0 };
   {  // (and where the temperature's ink ends at the bottom: the steps scale's top keeps 4 px under it)
     static uint32_t a[SIG_MAX], b[SIG_MAX];
-    const int x0 = top_temp_start() - 12, h = BOX_TOP + WX_H + 26;
+    const int x0 = top_temp_start() - 3, h = BOX_TOP + WX_H + 26;  // (the icon ends 4 px or more before it)
     rect_sigs(x0, 0, LCD_X + LCD_W - x0, h, false, a);
     draw_weather_box();
     rect_sigs(x0, 0, LCD_X + LCD_W - x0, h, false, b);
     s_temp_ink_bottom = last_changed(a, b, h);
+    s_temp_ink_top = -1;
+    for (int k = 0; k < h && k < SIG_MAX; k++) if (a[k] != b[k]) { s_temp_ink_top = k; break; }
   }
   draw_steps();  // (after the time and the temperature: it lines up with both)
   if (s_settings.lcd_dots) draw_lcd_dots();

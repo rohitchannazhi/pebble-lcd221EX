@@ -18,10 +18,12 @@ Every element must line up with its neighbours, every time, without being asked:
 ### Current layout (weather panel "part of the bottom bar", no bottom bar)
 
 - Left edge: weekday, heart (status row) and the time's first digit box all start at x 4.
-- Right edge (x 197): the temperature's degree mark, the steps scale, the battery digits and its %.
-- The status row's last item (PM, or Bluetooth) ends on the time's right edge.
-- The steps scale starts 4 px under the temperature (measured) and ends level with the time's
-  bottom row; at least 8 px between it and the battery's %.
+- Right edge (x 197): the steps count, the steps scale, the battery digits and its %.
+- The time's right edge: the status row's last item (PM, or Bluetooth) and the temperature's degree mark.
+- The steps count (full number, upright) starts level with the temperature's top (measured, solid ink),
+  in smaller digits when that keeps it beside the temperature.
+- The steps scale starts 4 px under the temperature, or under the count when that is longer, and ends
+  level with the time's bottom row; at least 8 px between it and the battery's %.
 - The battery stands on the low / high / feels-like digits' bottom row.
 
 ## Check before showing a preview
