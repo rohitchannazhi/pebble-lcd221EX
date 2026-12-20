@@ -2203,8 +2203,7 @@ static void draw_bottom_bezel(GContext *ctx) {
   for (int mode = pm_time ? 0 : 1; lcd && !pick && mode <= 2; mode++) {  // (0: with PM, 1: without, 2: without the feet)
     const char *pt = mode == 0 ? "PM" : NULL;
     const int pxl = pt ? st_right - bezel_text_width(BG_SMALL, pt) - 8 : st_right;
-    const int bx = pt ? pxl - 7 - 9 : st_right - 9;
-    const int right = (!s_connected ? bx - 2 : pxl) - 8;  // (exclusive)
+    const int right = pxl - 8;  // (exclusive; Bluetooth is on the row below)
     const char *const tries[2] = { full, stext };
     for (int i = 0; i < 2 && !pick && mode < 2; i++)
       for (int k = 0; k < 2 && !pick; k++) {
@@ -2216,8 +2215,12 @@ static void draw_bottom_bezel(GContext *ctx) {
   const bool show_pm = pm_text != NULL;
   const int pill_w = show_pm ? bezel_text_width(BG_SMALL, pm_text) + 8 : 0;
   const int pm_lcd_x = st_right - pill_w;  // (the PM pill's left, in the status row)
-  const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : show_pm ? pm_lcd_x - 7 - 9 : st_right - 9;
-  const int bt_mid = lcd ? STATUS_MID : mid;
+  // (In the status row's place, Bluetooth goes on a row of its own under it: its ink's right on the
+  // time's right edge, centred between the status row's bottom and the time's top.)
+  const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : st_right - 2 - 10;  // (its strike reaches 10 px right of bt_x)
+  const int status_bottom = STATUS_MID - (cap + 6) / 2 + cap + 5;  // (the PM pill's bottom row)
+  const int time_top = s_time_top >= 0 ? s_time_top : TIME_Y;
+  const int bt_mid = lcd ? status_bottom + 1 + (time_top - status_bottom - 1 - (int)ARRAY_LENGTH(BT)) / 2 + (int)ARRAY_LENGTH(BT) / 2 : mid;
   if (!s_connected) {
     const int top = bt_mid - (int)ARRAY_LENGTH(BT) / 2;
     draw_icon(ctx, bt_x, top, BT, ARRAY_LENGTH(BT), bt_c);
@@ -2243,7 +2246,7 @@ static void draw_bottom_bezel(GContext *ctx) {
   }
   if (show_pm) {
     // A pill filled in PM's colour, the letters in the case's, a little before BT.
-    const int w = pill_w, h = cap + 6, x = lcd ? pm_lcd_x : s_connected ? bt_x + 9 - w : bt_x - 7 - w, y = bt_mid - h / 2;
+    const int w = pill_w, h = cap + 6, x = lcd ? pm_lcd_x : s_connected ? bt_x + 9 - w : bt_x - 7 - w, y = (lcd ? STATUS_MID : bt_mid) - h / 2;
     if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
     for (int yy = y; yy < y + h; yy++) {
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);

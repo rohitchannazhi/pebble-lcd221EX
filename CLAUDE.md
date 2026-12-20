@@ -19,11 +19,12 @@ Every element must line up with its neighbours, every time, without being asked:
 
 - Left edge: weekday, heart (status row) and the time's first digit box all start at x 4.
 - Right edge (x 197): the steps scale, the battery digits and its %.
-- The time's right edge: the status row's last item (PM, or Bluetooth) and the temperature's degree mark.
+- The time's right edge: PM (the status row's last item), the Bluetooth-off icon (on its own row, centred
+  between the status row's bottom and the time's top) and the temperature's degree mark.
 - The steps scale runs from level with the temperature's top (measured) to level with the time's
   bottom row; at least 8 px between it and the battery's %.
 - Status row gaps are 8 px of visible ink (bezel_ink_width; the rain pill's padding counts only when
-  the pill shows): heart rate, rain, steps (feet icon + count), Bluetooth, PM. The count is the full
+  the pill shows): heart rate, rain, steps (feet icon + count), PM. The count is the full
   number at the heart rate's size, else at the rain's, else the short form; if none fits, PM is
   left out; last, the short form without the icon.
 - The battery stands on the low / high / feels-like digits' bottom row.
