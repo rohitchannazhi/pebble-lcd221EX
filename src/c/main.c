@@ -766,6 +766,17 @@ static int bezel_text_width(BezelGroup g, const char *text) {
   return w;
 }
 
+// A text's width to the right of its last glyph's ink (its advance, less the last glyph's spacing).
+static int bezel_ink_width(BezelGroup g, const char *text) {
+  int w = 0, ink = 0;
+  for (const char *p = text; *p; p++) {
+    const uint8_t *e = find_glyph(s_bezel_font, g, *p);
+    ink = w + (int8_t)e[3] + e[1];
+    w += e[2];
+  }
+  return ink;
+}
+
 // Draws a text with the top of its capitals at `cap_top`, on the case colour.
 static void bezel_draw_text_on(BezelGroup g, const char *text, int x, int cap_top, GColor ink, GColor bg,
                                int density) {
@@ -1116,33 +1127,16 @@ static bool saved_ink(int y0, int *l, int *t, int *r, int *b);
 static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, int *b);
 static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
-  char text[12];
-  steps_text(text, sizeof(text));
   if (NO_BAR) {
-    // The count in full, upright, at the right edge (which the temperature, the battery and its %
-    // share), its ink from the temperature's top (drawn, measured by its solid ink and wiped first),
-    // in the smaller digits if that keeps it beside the temperature. Under it a scale of 3 px cells
-    // between square brackets (their ends turned in), from 4 px under the temperature, or under the
-    // count when that is longer (from 10,000 steps), down to level with the time's bottom
-    // (time_rows); lit from the bottom up to the goal.
-    snprintf(text, sizeof(text), "%d", s_steps < 0 ? 0 : s_steps);
+    // A scale of 3 px cells between square brackets (their ends turned in), at the right edge (which
+    // the battery and its % share), from level with the temperature's top (measured) down to level
+    // with the time's bottom (time_rows), lit from the bottom up to the goal. (The count is in the
+    // status row: draw_bottom_bezel.)
     const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
     int top, bottom;
     time_rows(&top, &bottom);
     const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1, cx = x0 + cap / 2;
-    const int t0 = s_temp_ink_top >= 0 ? s_temp_ink_top : BOX_TOP;
-    const int tb = s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1;
-    BezelGroup g = BG_SMALL;
-    if (bezel_text_width(BG_SMALL, text) > tb - t0 + 1 && bezel_text_width(BG_TINY, text) <= tb - t0 + 1) g = BG_TINY;
-    const int len = bezel_text_width(g, text), gx = x0 + (cap - BEZEL_CAP[g]) / 2;
-    int l, t, r, b;
-    save_rect(0, false);
-    bezel_draw_text_up(g, text, gx, t0 + len, ink);
-    const bool any = saved_ink_of(0, &ink, &l, &t, &r, &b);
-    save_rect(0, true);
-    const int dy = any ? t0 - t : 0;
-    bezel_draw_text_up(g, text, gx + (any ? x1 - r : 0), t0 + len + dy, ink);
-    top = (any && b + dy > tb ? b + dy : tb) + 5;
+    top = s_temp_ink_top >= 0 ? s_temp_ink_top : BOX_TOP;
     fill(x0, top, cap, 2, ink, false);
     fill(x0, top + 2, 2, 3, ink, false);
     fill(x1 - 1, top + 2, 2, 3, ink, false);
@@ -1157,6 +1151,8 @@ static void draw_steps(void) {
     }
     return;
   } else {
+    char text[12];
+    steps_text(text, sizeof(text));
     bezel_draw_text_up(BG_SMALL, text, 2, BOX_TOP + (WX_H + bezel_text_width(BG_SMALL, text)) / 2, ink);
   }
   const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
@@ -2111,6 +2107,7 @@ static void draw_icon(GContext *ctx, int x, int y, const char *const *rows, int 
 // 0% (and the weather recent): a pill in the label's colour with a raindrop and the percentage,
 // in the bezel font's smaller size. Returns whether it was drawn.
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
+static int s_rain_right;  // the rain's visible right edge (exclusive), in the status row
 static bool draw_rain_pill(GContext *ctx, int left) {
   static const char *const DROP[] = { "...#...", "..###..", ".#####.", ".#####.", "#######", "#######", "#######",
                                       ".#####.", "..###.." };
@@ -2122,7 +2119,8 @@ static bool draw_rain_pill(GContext *ctx, int left) {
   // In the middle of the bezel (below the Center tab edge's raised middle).
   // (With no bottom bar, in the status row from `left`, after the heart rate.)
   const int top = PBL_DISPLAY_HEIGHT - BEZEL_H + (s_settings.edge_style == EDGE_TAB ? 3 : 0);
-  const int x = panel_bar() ? left : (PBL_DISPLAY_WIDTH - w) / 2, y = panel_bar() ? STATUS_MID - H / 2 : top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
+  const bool bare = panel_bar() && s_col[COL_LABEL].argb == s_lcd.argb;  // (the pill unseen on the LCD: its drop where the pill would start)
+  const int x = panel_bar() ? left - (bare ? PAD : 0) : (PBL_DISPLAY_WIDTH - w) / 2, y = panel_bar() ? STATUS_MID - H / 2 : top + (PBL_DISPLAY_HEIGHT - top - H) / 2;
   // Its text as on a lit indicator pill: black, except in a pill darker than dark gray, where it is
   // the case's colour, or white on a dark case.
   const GColor pill = s_col[COL_LABEL], bg = s_col[COL_CASE];
@@ -2138,6 +2136,7 @@ static bool draw_rain_pill(GContext *ctx, int left) {
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
   draw_icon(ctx, x + PAD, y + (H - (int)ARRAY_LENGTH(DROP)) / 2, DROP, ARRAY_LENGTH(DROP), ink);
+  s_rain_right = bare ? x + PAD + DROP_W + GAP + bezel_ink_width(BG_SMALL, text) : x + w;
   return true;
 }
 
@@ -2167,7 +2166,7 @@ static void draw_bottom_bezel(GContext *ctx) {
   }
   // While rain is possible in the next hour, the chance of rain in the middle (in the status row,
   // 8 px after the heart rate).
-  draw_rain_pill(ctx, STATUS_HR_X + bezel_text_width(BG_NORMAL, hr_text) + 8);
+  draw_rain_pill(ctx, STATUS_HR_X + (panel_bar() ? bezel_ink_width(BG_NORMAL, hr_text) : bezel_text_width(BG_NORMAL, hr_text)) + 8);
   // Bluetooth on the right, as far in as the heart on the left, only while the phone is not
   // connected (struck through), and in 12-hour time after noon a PM pill before it (or in its
   // place), each in its own colour.
@@ -2182,10 +2181,40 @@ static void draw_bottom_bezel(GContext *ctx) {
   GColor bt_c = s_col[COL_BT], pm = s_col[COL_PM];
   if (lcd && bt_c.argb == s_lcd.argb) bt_c = s_col[COL_WEEKDAY];
   if (lcd && pm.argb == s_lcd.argb) pm = s_col[COL_WEEKDAY];
-  const bool show_pm = !is_24h() && s_now.tm_hour >= 12;
-  const int pw = bezel_text_width(BG_SMALL, "PM"), cap = BEZEL_CAP[BG_SMALL], pill_w = pw + 8;
+  const bool pm_time = !is_24h() && s_now.tm_hour >= 12;
+  const int cap = BEZEL_CAP[BG_SMALL];
   const int mid = PBL_DISPLAY_HEIGHT - BEZEL_H / 2;  // mid: the bezel's middle row
   const int st_right = s_time_right >= 0 ? s_time_right + 1 : TIME_RIGHT;  // (the time's steady right edge: the steps scale is beside)
+  // In the status row, the step count 8 px after the rain (or heart rate): the full count if it
+  // fits (the heart rate's size, else the rain's), else the short one (5.2K, 12K); if neither fits,
+  // PM is left out; last, the short count without its feet (or, with no room at all, no count).
+  static const char *const FEET[] = { ".###.......", "#####......", "#####......", "#####..###.", ".###..#####",
+                                      "......#####", ".###..#####", ".###...###.", "...........", ".......###.",
+                                      ".......###." };
+  enum { FEET_W = 11, FEET_GAP = 3 };
+  char full[12], stext[12];
+  snprintf(full, sizeof(full), "%d", s_steps < 0 ? 0 : s_steps);
+  steps_text(stext, sizeof(stext));
+  const char *pick = NULL;
+  BezelGroup sg = BG_NORMAL;
+  bool feet = true;
+  const int s_left = rain_shown() ? s_rain_right + 8 : STATUS_HR_X + bezel_ink_width(BG_NORMAL, hr_text) + 8;
+  const char *pm_text = pm_time ? "PM" : NULL;
+  for (int mode = pm_time ? 0 : 1; lcd && !pick && mode <= 2; mode++) {  // (0: with PM, 1: without, 2: without the feet)
+    const char *pt = mode == 0 ? "PM" : NULL;
+    const int pxl = pt ? st_right - bezel_text_width(BG_SMALL, pt) - 8 : st_right;
+    const int bx = pt ? pxl - 7 - 9 : st_right - 9;
+    const int right = (!s_connected ? bx - 2 : pxl) - 8;  // (exclusive)
+    const char *const tries[2] = { full, stext };
+    for (int i = 0; i < 2 && !pick && mode < 2; i++)
+      for (int k = 0; k < 2 && !pick; k++) {
+        const BezelGroup gg = k ? BG_SMALL : BG_NORMAL;
+        if (s_left + FEET_W + FEET_GAP + bezel_ink_width(gg, tries[i]) <= right) pick = tries[i], sg = gg, pm_text = pt;
+      }
+    if (mode == 2 && s_left + bezel_ink_width(BG_SMALL, stext) <= right) pick = stext, sg = BG_SMALL, feet = false, pm_text = NULL;
+  }
+  const bool show_pm = pm_text != NULL;
+  const int pill_w = show_pm ? bezel_text_width(BG_SMALL, pm_text) + 8 : 0;
   const int pm_lcd_x = st_right - pill_w;  // (the PM pill's left, in the status row)
   const int bt_x = !lcd ? PBL_DISPLAY_WIDTH - 12 - 9 : show_pm ? pm_lcd_x - 7 - 9 : st_right - 9;
   const int bt_mid = lcd ? STATUS_MID : mid;
@@ -2203,6 +2232,15 @@ static void draw_bottom_bezel(GContext *ctx) {
       graphics_fill_rect(ctx, GRect(bt_x - 2 + i, top + i, 2, 1), 0, GCornerNone);
     }
   }
+  if (pick) {
+    const GColor ink = s_col[COL_WEEKDAY];
+    if (feet) draw_icon(ctx, s_left, STATUS_MID - (int)ARRAY_LENGTH(FEET) / 2, FEET, ARRAY_LENGTH(FEET), ink);
+    if ((s_fb = graphics_capture_frame_buffer(ctx))) {
+      bezel_draw_text_on(sg, pick, s_left + (feet ? FEET_W + FEET_GAP : 0), STATUS_MID - BEZEL_CAP[sg] / 2, ink, s_lcd, DENSITY_FULL);
+      graphics_release_frame_buffer(ctx, s_fb);
+      s_fb = NULL;
+    }
+  }
   if (show_pm) {
     // A pill filled in PM's colour, the letters in the case's, a little before BT.
     const int w = pill_w, h = cap + 6, x = lcd ? pm_lcd_x : s_connected ? bt_x + 9 - w : bt_x - 7 - w, y = bt_mid - h / 2;
@@ -2211,7 +2249,7 @@ static void draw_bottom_bezel(GContext *ctx) {
       GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
       for (int xx = x; xx < x + w; xx++) if (in_round_rect(xx, yy, x, y, w, h, 3)) row.data[xx] = pm.argb;
     }
-    bezel_draw_text_on(BG_SMALL, "PM", x + 4, y + 3, under, pm, DENSITY_FULL);
+    bezel_draw_text_on(BG_SMALL, pm_text, x + 4, y + 3, under, pm, DENSITY_FULL);
     graphics_release_frame_buffer(ctx, s_fb);
     s_fb = NULL;
   }

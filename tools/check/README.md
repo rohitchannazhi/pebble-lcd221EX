@@ -23,7 +23,7 @@ ColDate 0xFFFF00 for the battery, ColPm 0x00FFFF) so the scripts can tell them a
   against the low / high / feels-like digits.
 - `steps-column.js`: the steps brackets against the time's top and bottom, gaps to the heart
   and the panel. Labels must start with the style name.
-- `steps-count.js`: the steps count and scale beside and under the temperature (integrated panel).
+- `status-row.js`: the status row's items and the gaps between them (integrated panel).
 - `right-edge.js`: the shared right edge (steps scale, PM, battery) and the time-to-scale gap.
 - `clock-gaps.js`: gaps between hours, colon and minutes.
 - `zoom.js RAW OUT.png x y w h scale [indexes]`: zoomed crops.
