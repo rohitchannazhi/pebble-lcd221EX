@@ -23,8 +23,8 @@ Every element must line up with its neighbours, every time, without being asked:
   is moved to the weekday's measured top).
 - The time's right edge: PM (the status row's last item) and the Bluetooth-off icon (on its own row,
   centred between the status row's bottom and the time's top).
-- The steps scale runs from 4 px under the temperature (measured) to level with the time's bottom
-  row: ten blocks (a tenth of the goal each), 3 px apart and 3 px inside the brackets; at least
+- The steps scale runs from level with the status row's digits' top (heart rate, steps) to level
+  with the time's bottom row (at least 4 px under the temperature): ten blocks (a tenth of the goal each), 3 px apart and 3 px inside the brackets; at least
   8 px between it and the battery's %.
 - Status row gaps are 8 px of visible ink (bezel_ink_width; the rain pill's padding counts only when
   the pill shows): heart rate, rain, steps (feet icon + count), PM. The count is the full

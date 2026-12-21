@@ -1130,14 +1130,17 @@ static void draw_steps(void) {
   if (NO_BAR) {
     // A scale of ten blocks (a tenth of the goal each, lit from the bottom up) between square brackets
     // (their ends turned in), at the right edge (which the temperature, the battery and its % share),
-    // from 4 px under the temperature (measured) down to level with the time's bottom (time_rows).
+    // from level with the status row's digits down to level with the time's bottom (time_rows).
     // (The count is in the status row: draw_bottom_bezel.)
     enum { BLOCKS = 10, BLOCK_GAP = 3 };
     const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
     int top, bottom;
     time_rows(&top, &bottom);
     const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1;
-    top = (s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1) + 5;
+    // (its top level with the status row's digits' top, if that keeps 4 px under the temperature)
+    const int under_temp = (s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1) + 5;
+    top = STATUS_MID - BEZEL_CAP[BG_NORMAL] / 2;
+    if (top < under_temp) top = under_temp;
     fill(x0, top, cap, 2, ink, false);
     fill(x0, top + 2, 2, 3, ink, false);
     fill(x1 - 1, top + 2, 2, 3, ink, false);
