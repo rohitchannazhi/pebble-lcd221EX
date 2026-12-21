@@ -33,8 +33,8 @@ module.exports = function () {
 
     // The individual colours only matter while "Use custom colors" is on (they are all in the
     // group "colors"); the Inverted switch is replaced by them then. (Case color always applies.)
-    // (The weather panel's shade only with a Shaded or 25% dots panel: part of the bottom bar, it
-    // takes the bar's color.)
+    // (The low / high / feels-like shade only when they're on the screen, shaded or with dots: in the
+    // bottom bar they take the bar's color.)
     var customColors = item('CustomColors'), inverted = item('Inverted');
     var panel = item('WeatherPanel'), shade = item('ColTopLeft');
     function syncColors() {

@@ -84,7 +84,7 @@ module.exports = [
       { "type": "heading", "defaultValue": "Steps" },
       {
         "type": "select", "messageKey": "StepsGoal", "label": "Daily step goal", "defaultValue": "10000",
-        "description": "The top of the steps scale: a tick every tenth, or with the weather panel part of the bottom bar, a block every tenth.",
+        "description": "The top of the steps scale: a tick every tenth, or with the low / high / feels-like in the bottom bar, a block every tenth.",
         "options": [
           { "label": "5,000", "value": "5000" },
           { "label": "6,000", "value": "6000" },
@@ -102,20 +102,20 @@ module.exports = [
   {
     "type": "section",
     "items": [
-      { "type": "heading", "defaultValue": "Weather panel & bottom bar" },
+      { "type": "heading", "defaultValue": "Bottom bar" },
       {
-        "type": "select", "messageKey": "WeatherPanel", "label": "Weather panel", "defaultValue": "plain",
-        "description": "Behind today's low, high and feels-like: the screen's own background, shaded, 25% dots, or part of the bottom bar (the bar's color and dots, below).",
+        "type": "select", "messageKey": "WeatherPanel", "label": "Low / high / feels-like", "defaultValue": "plain",
+        "description": "Today's low, high and feels-like temperatures: in the bottom bar (with the heart rate, rain and steps moving up under the weekday), or on the screen above it, on the screen's background, shaded or with 25% dots.",
         "options": [
-          { "label": "Plain", "value": "plain" },
-          { "label": "Shaded", "value": "shaded" },
-          { "label": "25% dots", "value": "dots" },
-          { "label": "Part of the bottom bar", "value": "bar" }
+          { "label": "In the bottom bar", "value": "bar" },
+          { "label": "On the screen", "value": "plain" },
+          { "label": "On the screen, shaded", "value": "shaded" },
+          { "label": "On the screen, 25% dots", "value": "dots" }
         ]
       },
       {
-        "type": "select", "messageKey": "CaseColor", "label": "Bottom bar color", "defaultValue": "black",
-        "description": "The bar under the screen, and the weather panel when it's part of the bottom bar. Its text stays readable (black or white) unless Use custom colors is on.",
+        "type": "select", "messageKey": "CaseColor", "label": "Color", "defaultValue": "black",
+        "description": "Its text stays readable (black or white) unless Use custom colors is on.",
         "options": [
           { "label": "Black", "value": "black" },
           { "label": "Dark gray", "value": "darkgray" },
@@ -128,8 +128,8 @@ module.exports = [
         "type": "color", "messageKey": "CaseCustom", "label": "Custom color", "defaultValue": "0055aa"
       },
       {
-        "type": "select", "messageKey": "BottomBar", "label": "Bottom bar dots", "defaultValue": "plain",
-        "description": "25% dots on the bottom bar (and the weather panel when it's part of it), a shade lighter than its color (darker on a light one).",
+        "type": "select", "messageKey": "BottomBar", "label": "Dots", "defaultValue": "plain",
+        "description": "25% dots on the bottom bar, a shade lighter than its color (darker on a light one).",
         "options": [
           { "label": "None", "value": "plain" },
           { "label": "25% dots", "value": "dots" }
@@ -275,8 +275,8 @@ module.exports = [
       colorItem("ColColon", "Colon", "000000"),
       colorItem("ColMinutes", "Minute digits", "000000"),
       colorHeading("Bottom row"),
-      colorItem("ColTopRight", "Weather panel numbers, arrows and FL", "000000"),
-      colorItem("ColTopLeft", "Weather panel shade (Shaded or 25% dots)", "aaaaaa"),
+      colorItem("ColTopRight", "Low / high / feels-like, arrows and FL", "000000"),
+      colorItem("ColTopLeft", "Low / high / feels-like shade (on the screen, shaded or 25% dots)", "aaaaaa"),
       colorItem("ColDate", "Battery", "000000"),
       colorItem("ColRules", "Divider lines", "000000"),
       colorItem("ColRight", "Temperature", "000000")
