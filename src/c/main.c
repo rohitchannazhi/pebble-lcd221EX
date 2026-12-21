@@ -111,7 +111,7 @@ typedef struct {
   uint16_t steps_goal;         // the steps scale's top (0 in older saves: STEPS_GOAL_DEFAULT)
   uint8_t weather_panel;       // the low / high / feels-like box's background: PANEL_PLAIN, ...
   uint8_t bottom_dots;         // 1: the bottom bezel textured with 25% dots (see bezel_dot_color)
-  uint8_t panel_grain;         // 1: the weather panel, as part of the bottom bar, with 25% dots
+  uint8_t panel_grain;         // (unused: the weather panel as part of the bottom bar takes bottom_dots)
 } Settings;
 
 typedef struct {
@@ -1877,13 +1877,18 @@ static void draw_lcd_dots(void) {
 static GColor dot_color_on(GColor c) { return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2); }
 static GColor bezel_dot_color(void) { return dot_color_on(s_col[COL_CASE]); }
 
-// The weather panel as part of the bottom bar: the case colour (with custom colours, the weather
-// panel's background colour), its numbers, arrows and FL in the weather panel text colour; at
-// night (night mode), black with white numbers.
-static GColor bar_bg(void) {
-  return s_night ? GColorBlack : s_colors.enabled ? s_col[COL_PANEL] : s_col[COL_CASE];
+// The weather panel as part of the bottom bar: the case colour (Bottom bar color), its numbers,
+// arrows and FL in the weather panel text colour; at night (night mode), black with white numbers.
+static GColor bar_bg(void) { return s_night ? GColorBlack : s_col[COL_CASE]; }
+// (A custom text colour that wouldn't show on the bar's colour gives way to black or white.)
+static int luma(GColor c) { return 299 * c.r + 587 * c.g + 114 * c.b; }  // (0 to 3000)
+static GColor bar_ink(void) {
+  if (s_night) return GColorWhite;
+  const GColor ink = s_col[COL_TOP_RIGHT], bg = bar_bg();
+  const int d = luma(ink) - luma(bg);
+  if (d > -1500 && d < 1500) return is_dark(bg) ? GColorWhite : GColorBlack;
+  return ink;
 }
-static GColor bar_ink(void) { return s_night ? GColorWhite : s_col[COL_TOP_RIGHT]; }
 
 // The bottom bezel's dots, wherever its case colour shows (the LCD window edge stays as it is),
 // including the LCD's bottom corners the Notched window edge cuts off.
@@ -1915,7 +1920,7 @@ static void draw_weather_panel(void) {
       const int it = i - panel_tab_dip(7), x0 = it <= 4 ? 7 - it : LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
       for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
         if (i < panel_tab_dip(x)) continue;  // above the line (lower in the tab)
-        row.data[x] = s_settings.panel_grain && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
+        row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
       }
       // Right of the divider, the LCD, over the window's bottom edge and the bar.
       if (y >= LCD_Y + LCD_H - 5)
@@ -2685,15 +2690,20 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_CaseColor))) {
-    // "black", "silver", or "custom" (colour in CaseCustom)
+    // "black", "darkgray", "silver", "white", or "custom" (colour in CaseCustom); dark gray and white
+    // are kept as custom colours (set after CaseCustom, below)
     const char *c = t->value->cstring;
     s_settings.silver = strcmp(c, "silver") == 0;
-    s_settings.case_custom = strcmp(c, "custom") == 0;
+    s_settings.case_custom = strcmp(c, "custom") == 0 || strcmp(c, "darkgray") == 0 || strcmp(c, "white") == 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_CaseCustom))) {
     s_settings.case_argb = GColorFromHEX(tuple_int(t) & 0xFFFFFF).argb;  // 0xRRGGBB from the picker
     settings_changed = true;
+  }
+  if ((t = dict_find(iter, MESSAGE_KEY_CaseColor))) {
+    if (strcmp(t->value->cstring, "darkgray") == 0) s_settings.case_argb = GColorDarkGray.argb;
+    else if (strcmp(t->value->cstring, "white") == 0) s_settings.case_argb = GColorWhite.argb;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_Inverted))) {
     s_settings.inverted = tuple_int(t);
@@ -2707,10 +2717,6 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   }
   if ((t = dict_find(iter, MESSAGE_KEY_BottomBar))) {
     s_settings.bottom_dots = strcmp(t->value->cstring, "dots") == 0;
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_PanelGrain))) {
-    s_settings.panel_grain = tuple_int(t) ? 1 : 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_LcdBackground))) {
