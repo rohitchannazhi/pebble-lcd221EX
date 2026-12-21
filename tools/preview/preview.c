@@ -325,6 +325,12 @@ __attribute__((export_name("preview_init"))) void preview_init(void) {
   s_weather.feels = 142;  // feels like 14.2 degrees
 }
 
+// The real sunrises and sunsets (Unix times: today's and tomorrow's), after preview_init(), so the
+// preview follows Night mode as the watch would; 0 keeps the sample one.
+__attribute__((export_name("preview_sun"))) void preview_sun(int i, double t) {
+  if (i >= 0 && i < 4 && t > 0) s_weather.sun[i] = (time_t)t;
+}
+
 // Another sample feels-like temperature (tenths of a degree Celsius), after preview_init().
 __attribute__((export_name("preview_feels"))) void preview_feels(int feels) { s_weather.feels = feels; }
 

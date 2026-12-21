@@ -38,7 +38,7 @@ Notes:
 Open the watch face's settings in the Pebble app. Nothing reaches the watch until you tap **Save**.
 **Reset to defaults** (at the top of the page; tap it twice, so a stray tap does nothing) puts every option back to the value below (then tap Save).
 
-A **live preview** stays at the top of the page and redraws the face with the settings as they are
+A **live preview** stays at the top of the page (by day, and with Night mode on by night too, side by side) and redraws the face with the settings as they are
 now, before Save (tap it to shrink it). It runs the watch face's own drawing code, so it matches
 the watch, except that the system-font text (the 7-segment indicator labels, and bezel texts with
 characters the bezel font lacks) uses the phone's bold font in place of Pebble's Gothic, and the battery, steps,

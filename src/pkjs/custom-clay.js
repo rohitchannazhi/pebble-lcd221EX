@@ -78,30 +78,49 @@ module.exports = function () {
       var box = document.createElement('div'), spacer = document.createElement('div');
       box.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:10;background:#333;' +
         'text-align:center;padding:.5rem 0 .4rem;border-bottom:1px solid #555';
-      var canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      canvas.style.cssText = 'width:200px;height:228px;image-rendering:pixelated;' +
-        'image-rendering:crisp-edges;display:block;margin:0 auto;border-radius:6px';
+      // Two faces: by day, and (with Night mode on) by night, each under its name.
+      function pane(name) {
+        var fig = document.createElement('div'), c = document.createElement('canvas'), cap = document.createElement('div');
+        fig.style.cssText = 'margin:0 4px';
+        c.width = W;
+        c.height = H;
+        c.style.cssText = 'image-rendering:pixelated;image-rendering:crisp-edges;display:block;border-radius:6px';
+        cap.style.cssText = 'font-size:.7rem;color:#aaa;margin-top:.15rem';
+        cap.textContent = name;
+        fig.appendChild(c);
+        fig.appendChild(cap);
+        return { fig: fig, canvas: c, screen: c.getContext('2d'), image: c.getContext('2d').createImageData(W, H) };
+      }
+      var day = pane('Day'), night = pane('Night');
       var note = document.createElement('div');
       note.style.cssText = 'font-size:.7rem;color:#aaa;line-height:1.3;margin-top:.3rem';
-      note.textContent = 'Preview of the unsaved settings (sample readings) \u00b7 tap to shrink';
-      box.appendChild(canvas);
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:center';
+      row.appendChild(day.fig);
+      row.appendChild(night.fig);
+      box.appendChild(row);
       box.appendChild(note);
       document.body.insertBefore(box, document.body.firstChild);
       document.body.insertBefore(spacer, box.nextSibling);
       function fitSpacer() { spacer.style.height = box.offsetHeight + 'px'; }
-      fitSpacer();
       var small = false;
-      box.addEventListener('click', function () {
-        small = !small;
-        canvas.style.width = small ? '100px' : '200px';
-        canvas.style.height = small ? '114px' : '228px';
+      // (Each as large as fits: up to 200 px wide, two side by side on a narrow phone.)
+      function layout() {
+        var two = night.fig.style.display !== 'none';
+        var w = Math.min(200, Math.floor((document.documentElement.clientWidth - 24) / (two ? 2 : 1)) - 8);
+        if (small) w = Math.floor(w / 2);
+        [day, night].forEach(function (p) {
+          p.canvas.style.width = w + 'px';
+          p.canvas.style.height = Math.round(w * H / W) + 'px';
+        });
         note.textContent = small ? 'Preview \u00b7 tap to enlarge'
           : 'Preview of the unsaved settings (sample readings) \u00b7 tap to shrink';
         fitSpacer();
+      }
+      box.addEventListener('click', function () {
+        small = !small;
+        layout();
       });
-      var screen = canvas.getContext('2d'), image = screen.createImageData(W, H);
 
       // The system font: Gothic 18 bold (capitals 11px tall, 7px below the box top) and
       // Gothic 24 bold (14px, 10px below), drawn into the face's framebuffer pixel by pixel.
@@ -164,9 +183,9 @@ module.exports = function () {
         api.preview_time(Math.floor(now / 1000), y, now.getMonth(), now.getDate(), now.getDay(), yday,
                          now.getHours(), now.getMinutes(), now.getSeconds(), dst, h24);
       }
-      function show() {
+      function show(p) {
         api.preview_draw();
-        var fb = heap(), base = api.preview_fb(), px = image.data;
+        var fb = heap(), base = api.preview_fb(), px = p.image.data;
         for (var i = 0; i < W * H; i++) {
           var c = fb[base + i];
           px[i * 4] = ((c >> 4) & 3) * 85;
@@ -174,11 +193,15 @@ module.exports = function () {
           px[i * 4 + 2] = (c & 3) * 85;
           px[i * 4 + 3] = 255;
         }
-        screen.putImageData(image, 0, 0);
+        p.screen.putImageData(p.image, 0, 0);
+      }
+      // The sun just risen (day) or just set (night), so the face draws as it would then.
+      function sunFor(isNight) {
+        var now = Math.floor(Date.now() / 1000), up = isNight ? 3600 : -3600, d = 86400;
+        [now + up, now - up, now + d + up, now + d - up].forEach(function (t, i) { api.preview_sun(i, t); });
       }
       // Every setting, as Clay sends it on Save: switches as 1 or 0, the rest as they are.
-      function update() {
-        setTime();
+      function send() {
         api.preview_begin();
         clayConfig.getAllItems().forEach(function (it) {
           if (!it.messageKey) return;
@@ -196,7 +219,20 @@ module.exports = function () {
           }
         });
         api.preview_send();
-        show();
+      }
+      function update() {
+        setTime();
+        var nightOn = !!item('NightMode').get();
+        night.fig.style.display = nightOn ? '' : 'none';
+        sunFor(false);
+        send();
+        show(day);
+        if (nightOn) {
+          sunFor(true);
+          send();
+          show(night);
+        }
+        layout();
       }
 
       WebAssembly.instantiate(bytes(data.wasm), { env: env }).then(function (result) {
@@ -211,7 +247,12 @@ module.exports = function () {
         Array.prototype.forEach.call(document.querySelectorAll('input[type=text]'), function (el) {
           el.addEventListener('input', update);
         });
-        setInterval(function () { setTime(); show(); }, 1000);
+        // (Redrawn as the minute turns.)
+        var minute = -1;
+        setInterval(function () {
+          var m = new Date().getMinutes();
+          if (m !== minute) minute = m, update();
+        }, 1000);
       }).catch(function (e) {
         note.textContent = 'Preview unavailable: ' + e;
       });
