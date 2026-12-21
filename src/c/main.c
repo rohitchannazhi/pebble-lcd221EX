@@ -1921,10 +1921,9 @@ static void draw_lcd_dots(void) {
 static GColor dot_color_on(GColor c) { return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2); }
 static GColor bezel_dot_color(void) { return dot_color_on(s_col[COL_CASE]); }
 
-// The weather panel as part of the bottom bar: the case colour (Bottom bar color), or with custom
-// colours the weather panel background colour; its numbers, arrows and FL in the weather panel text
-// colour; at night (night mode), black with white numbers.
-static GColor bar_bg(void) { return s_night ? GColorBlack : s_colors.enabled ? s_col[COL_PANEL] : s_col[COL_CASE]; }
+// The weather panel as part of the bottom bar: the case colour (Bottom bar color); its numbers,
+// arrows and FL in the weather panel text colour; at night (night mode), black with white numbers.
+static GColor bar_bg(void) { return s_night ? GColorBlack : s_col[COL_CASE]; }
 // (A text colour the same as the bar's, which wouldn't show at all, gives way to black or white.)
 static GColor bar_ink(void) {
   if (s_night) return GColorWhite;

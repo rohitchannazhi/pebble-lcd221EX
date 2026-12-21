@@ -84,7 +84,7 @@ module.exports = [
       { "type": "heading", "defaultValue": "Steps" },
       {
         "type": "select", "messageKey": "StepsGoal", "label": "Daily step goal", "defaultValue": "10000",
-        "description": "The step count stands on its side in the top-left corner; the scale under it, down the left of the time, fills up towards this goal (a tick every tenth).",
+        "description": "The top of the steps scale: a tick every tenth, or with the weather panel part of the bottom bar, a block every tenth.",
         "options": [
           { "label": "5,000", "value": "5000" },
           { "label": "6,000", "value": "6000" },
@@ -102,10 +102,20 @@ module.exports = [
   {
     "type": "section",
     "items": [
-      { "type": "heading", "defaultValue": "Appearance" },
+      { "type": "heading", "defaultValue": "Weather panel & bottom bar" },
+      {
+        "type": "select", "messageKey": "WeatherPanel", "label": "Weather panel", "defaultValue": "plain",
+        "description": "Behind today's low, high and feels-like: the screen's own background, shaded, 25% dots, or part of the bottom bar (the bar's color and dots, below).",
+        "options": [
+          { "label": "Plain", "value": "plain" },
+          { "label": "Shaded", "value": "shaded" },
+          { "label": "25% dots", "value": "dots" },
+          { "label": "Part of the bottom bar", "value": "bar" }
+        ]
+      },
       {
         "type": "select", "messageKey": "CaseColor", "label": "Bottom bar color", "defaultValue": "black",
-        "description": "The case: the bottom bar under the screen (with the weather panel part of the bottom bar, the panel too, unless Use custom colors is on: then the Weather panel background color) and the screen's cut corners.",
+        "description": "The bar under the screen, and the weather panel when it's part of the bottom bar. Its text stays readable (black or white) unless Use custom colors is on.",
         "options": [
           { "label": "Black", "value": "black" },
           { "label": "Dark gray", "value": "darkgray" },
@@ -115,17 +125,22 @@ module.exports = [
         ]
       },
       {
-        "type": "color", "messageKey": "CaseCustom", "label": "Custom bottom bar color", "defaultValue": "0055aa",
-        "description": "The bottom bar's text turns white or black to stay readable (unless Use custom colors is on)."
+        "type": "color", "messageKey": "CaseCustom", "label": "Custom color", "defaultValue": "0055aa"
       },
       {
         "type": "select", "messageKey": "BottomBar", "label": "Bottom bar dots", "defaultValue": "plain",
-        "description": "25% dots on the bottom bar (and the weather panel, when it's part of the bottom bar), in a lighter shade of its color (darker on a light one).",
+        "description": "25% dots on the bottom bar (and the weather panel when it's part of it), a shade lighter than its color (darker on a light one).",
         "options": [
           { "label": "None", "value": "plain" },
           { "label": "25% dots", "value": "dots" }
         ]
-      },
+      }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Appearance" },
       {
         "type": "toggle", "messageKey": "Inverted", "label": "Inverted colors",
         "defaultValue": false,
@@ -199,16 +214,6 @@ module.exports = [
         "description": "While rain is possible in the next hour (above 0%), a pill with a raindrop and the chance (e.g. 40%) in the middle of the bottom bezel. From the weather, for your location."
       },
       {
-        "type": "select", "messageKey": "WeatherPanel", "label": "Weather panel", "defaultValue": "plain",
-        "description": "The background behind today's low, high and feels-like: the screen's own, shaded, or with 25% dots (in light gray, dark gray with Inverted colors, or the Weather panel background color with Use custom colors on); or part of the bottom bar: in the Bottom bar color, or the Weather panel background color with Use custom colors on (and the bottom bar's dots), with no separate bottom bar below it. At night (Night mode), part of the bottom bar is black with white numbers.",
-        "options": [
-          { "label": "Plain", "value": "plain" },
-          { "label": "Shaded", "value": "shaded" },
-          { "label": "25% dots", "value": "dots" },
-          { "label": "Part of the bottom bar", "value": "bar" }
-        ]
-      },
-      {
         "type": "select", "messageKey": "LcdBackground", "label": "Screen background", "defaultValue": "plain",
         "description": "Dots on a quarter of the background, in the unlit segments' color (light gray, or dark gray with Inverted colors).",
         "options": [
@@ -253,12 +258,12 @@ module.exports = [
         "type": "toggle", "messageKey": "CustomColors", "label": "Use custom colors", "defaultValue": false,
         "description": "Choose the color of every part of the watch face except the case, which keeps its Case color. While on, Inverted colors is ignored. The watch has 64 colors, so a color is rounded to the nearest one. Unlit segments are drawn as faint dots, so they look paler than the color you pick."
       },
-      colorHeading("Bottom bezel"),
-      colorItem("ColBadge", "Bottom bezel, heart", "ffffff"),
-      colorItem("ColHeart", "Bottom bezel, heart rate", "ffffff"),
-      colorItem("ColLabel", "Bottom bezel, chance of rain", "ffffff"),
-      colorItem("ColPm", "Bottom bezel, PM (12-hour time)", "ffffff"),
-      colorItem("ColBt", "Bottom bezel, BT", "ffffff"),
+      colorHeading("Heart rate, rain, PM, Bluetooth"),
+      colorItem("ColBadge", "Heart", "ffffff"),
+      colorItem("ColHeart", "Heart rate", "ffffff"),
+      colorItem("ColLabel", "Chance of rain", "ffffff"),
+      colorItem("ColPm", "PM (12-hour time)", "ffffff"),
+      colorItem("ColBt", "Bluetooth off", "ffffff"),
       colorHeading("LCD panel"),
       colorItem("ColEdge", "LCD window edge", "000000"),
       colorItem("ColLcd", "LCD background", "ffffff"),
@@ -270,8 +275,8 @@ module.exports = [
       colorItem("ColColon", "Colon", "000000"),
       colorItem("ColMinutes", "Minute digits", "000000"),
       colorHeading("Bottom row"),
-      colorItem("ColTopRight", "Weather panel: low / high / feels-like, arrows and FL", "000000"),
-      colorItem("ColTopLeft", "Weather panel background (Shaded, 25% dots or part of the bottom bar)", "aaaaaa"),
+      colorItem("ColTopRight", "Weather panel numbers, arrows and FL", "000000"),
+      colorItem("ColTopLeft", "Weather panel shade (Shaded or 25% dots)", "aaaaaa"),
       colorItem("ColDate", "Battery", "000000"),
       colorItem("ColRules", "Divider lines", "000000"),
       colorItem("ColRight", "Temperature", "000000")
