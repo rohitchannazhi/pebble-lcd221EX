@@ -2198,6 +2198,11 @@ static bool draw_rain_pill(GContext *ctx, int left) {
   return true;
 }
 
+// The Bluetooth icon (struck through while the phone is disconnected).
+static const char *const BT_ICON[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
+                                    "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
+                                    "...##...." };
+#define BT BT_ICON
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
 static void draw_bottom_bezel(GContext *ctx) {
   static const char *const HEART[] = {
@@ -2228,9 +2233,6 @@ static void draw_bottom_bezel(GContext *ctx) {
   // Bluetooth on the right, as far in as the heart on the left, only while the phone is not
   // connected (struck through), and in 12-hour time after noon a PM pill before it (or in its
   // place), each in its own colour.
-  static const char *const BT[] = { "...##....", "...###...", "...####..", "##.##.##.", ".######..", "..####...",
-                                    "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
-                                    "...##...." };
   // With no bottom bar, they're at the status row's right instead, PM right-aligned with the time
   // (the steps scale runs beside) and Bluetooth before it (or Bluetooth right-aligned, with no PM) (in the steps' and weekday's colour where their own colour is the LCD's), the PM pill's letters in the
   // LCD's colour.
@@ -2257,8 +2259,8 @@ static void draw_bottom_bezel(GContext *ctx) {
   BezelGroup sg = BG_NORMAL;
   bool feet = true;
   const int s_left = rain_shown() ? s_rain_right + 8 : STATUS_HR_X + bezel_ink_width(BG_NORMAL, hr_text) + 8;
-  const char *pm_text = pm_time ? "PM" : NULL;
-  for (int mode = pm_time ? 0 : 1; lcd && !pick && mode <= 2; mode++) {  // (0: with PM, 1: without, 2: without the feet)
+  const char *pm_text = pm_time && !lcd ? "PM" : NULL;  // (integrated: P, beside the battery: draw_corner_indicators)
+  for (int mode = 1; lcd && !pick && mode <= 2; mode++) {  // (0: with PM, 1: without, 2: without the feet)
     const char *pt = mode == 0 ? "PM" : NULL;
     const int pxl = pt ? st_right - bezel_text_width(BG_SMALL, pt) - 8 : st_right;
     const int right = pxl - 8;  // (exclusive; Bluetooth is on the row below)
@@ -2341,6 +2343,7 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 
 #define BATTERY_GAP 6  // the battery's least distance from the divider (and the screen's edge)
 #define BATTERY_PCT_GAP 3  // between the % and the digits under it
+#define BATTERY_P_GAP 4  // (no bottom bar) between the P pill and the battery digits under it
 
 // A font glyph's inked columns, from its bitmap's left: [*l, *r], or false if blank.
 static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
@@ -2390,6 +2393,9 @@ static InkBox try_battery(const char *text, bool font, FontGroup g, int w, bool 
   return k;
 }
 
+// The battery's %'s ink left (or with FULL, its left) and its digits' ink top, as last drawn: the
+// corner indicators go left of the % and over the digits.
+static int s_pct_left = -1, s_batt_top = -1;
 static void draw_battery(GContext *ctx) {
   // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
   // like theirs, with a small % over them. Placed by their ink, as drawn (tried out, measured and
@@ -2482,17 +2488,46 @@ static void draw_battery(GContext *ctx) {
   }
   draw_battery_digits(shown, font, g, w, tight, fx, fbase, ink);
   if (full) {
+    s_pct_left = -1, s_batt_top = k.t;  // (no %: P on the right edge)
     graphics_release_frame_buffer(ctx, s_fb);
     s_fb = NULL;
     return;
   }
-  // The %: tried out the same way, then right-aligned with the digits, BATTERY_PCT_GAP px over them.
+  // The %: tried out the same way, then right-aligned with the digits, BATTERY_PCT_GAP px over them
+  // (with no bottom bar: on the right edge, centred on the P pill's rows).
   save_rect(y0, false);
   bezel_draw_text_on(BG_SMALL, "%", px, y0 + 2, ink, s_lcd, DENSITY_FULL);
   int pl, pt, pr, pb;
-  const bool any = saved_ink(y0, &pl, &pt, &pr, &pb);
+  const bool any = saved_ink_of(y0, &ink, &pl, &pt, &pr, &pb);  // (by its solid ink)
   save_rect(y0, true);
-  if (any) bezel_draw_text_on(BG_SMALL, "%", px + pct_right - pr, y0 + 2 + (k.t - BATTERY_PCT_GAP) - pb, ink, s_lcd, DENSITY_FULL);
+  // (With no bottom bar, on the right edge -- the temperature's and the steps scale's -- whatever
+  // the digits' width, with the P pill 4 px left of it.)
+  if (NO_BAR) pct_right = STEPS_COL_RIGHT;
+  s_pct_left = any ? pct_right - pr + pl : -1, s_batt_top = k.t;
+  // (With no bottom bar, the % is centred on the P pill's rows: the pill BATTERY_P_GAP px over the
+  // digits, 17 px tall. It stays there in the morning and in 24-hour time.)
+  const int pct_bottom = NO_BAR && any ? k.t - BATTERY_P_GAP - 1 - (BEZEL_CAP[BG_SMALL] + 6 - (pb - pt + 1)) / 2
+      : k.t - BATTERY_PCT_GAP - 1;
+  if (any) bezel_draw_text_on(BG_SMALL, "%", px + pct_right - pr, y0 + 2 + pct_bottom - pb, ink, s_lcd, DENSITY_FULL);
+  graphics_release_frame_buffer(ctx, s_fb);
+  s_fb = NULL;
+}
+
+// With no bottom bar: PM, as a P pill, between the time and the battery: BATTERY_P_GAP px over the
+// digits, 4 px left of the % (centred on it; with FULL, no %: on the right edge).
+static void draw_corner_indicators(GContext *ctx) {
+  if (!panel_bar() || s_batt_top < 0 || is_24h() || s_now.tm_hour < 12) return;
+  const int cap = BEZEL_CAP[BG_SMALL], h = cap + 6, w = bezel_text_width(BG_SMALL, "P") + 8;
+  const int right = s_pct_left >= 0 ? s_pct_left - 5 : STEPS_COL_RIGHT;  // (inclusive: 4 px clear of the %)
+  const int x = right - w + 1, y = s_batt_top - BATTERY_P_GAP - h;
+  GColor pm = s_col[COL_PM];
+  if (pm.argb == s_lcd.argb) pm = s_col[COL_WEEKDAY];
+  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
+  for (int yy = y; yy < y + h; yy++) {
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
+    for (int xx = x; xx < x + w; xx++) if (in_round_rect(xx, yy, x, y, w, h, 3)) row.data[xx] = pm.argb;
+  }
+  bezel_draw_text_on(BG_SMALL, "P", x + 4, y + 3, s_lcd, pm, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
@@ -2530,6 +2565,7 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   // is released.
   draw_bottom_bezel(ctx);
   draw_battery(ctx);
+  draw_corner_indicators(ctx);
 }
 
 // ---------------------------------------------------------------------------
