@@ -30,6 +30,8 @@ Every element must line up with its neighbours, every time, without being asked:
   the pill shows): heart rate, rain, steps (feet icon + count), PM. The count is the full
   number at the heart rate's size, else at the rain's, else the short form; if none fits, PM is
   left out; last, the short form without the icon.
+- The clock sits as high as the Bluetooth-off row above it allows (4 px clear each side of the icon in
+  the segment styles); the steps scale's bottom and the Bluetooth row follow it.
 - The battery stands on the low / high / feels-like digits' bottom row.
 
 ## Check before showing a preview
