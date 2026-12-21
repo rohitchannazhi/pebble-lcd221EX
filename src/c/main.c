@@ -1794,6 +1794,13 @@ static int top_temp_start(void) {
   return 182 + TEMP_DX - number_width(text, 16) - (valid && temp < 0 ? 9 : 0);
 }
 
+// A scratch rectangle (the LCD's top right) for drawing something, measuring its ink and wiping it.
+#define SAVE_X 110
+#define SAVE_W (LCD_X + LCD_W - SAVE_X)
+#define SAVE_H 80
+static int s_day_ink_top = -1;  // the weekday's and day's ink top as last drawn, or -1
+static void save_rect(int y0, bool restore);
+static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, int *b);
 static void draw_weather_box(void) {
   // 13x13 pictures, drawn at twice the size.
   static const char *const SUN[] = { "......#......", ".#....#....#.", "..#.......#..", ".....###.....",
@@ -1847,15 +1854,35 @@ static void draw_weather_box(void) {
     draw_icon_2x(icon_x, y + (h - 2 * ICONS[c].n) / 2, ICONS[c].rows, ICONS[c].n, ink, DENSITY_FULL);
   }
   if (font_active()) {  // right-aligned before the degree mark, centred on the digits' height
-    font_draw_text(FG_RANGE, text, start, 0, y + (h + font_height(FG_RANGE)) / 2, ALIGN_LEFT, ink, DENSITY_FULL);
-    draw_dots(184 + TEMP_DX, y + (h - font_height(FG_RANGE)) / 2, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+    // (or, with the weekday's ink top known, the digits' ink top on it -- a flat-topped 7 drawn,
+    // measured and wiped first -- and the degree mark's top level with them)
+    int base = y + (h + font_height(FG_RANGE)) / 2, deg_top = y + (h - font_height(FG_RANGE)) / 2;
+    if (s_day_ink_top >= 0) {
+      int l, t, r, b;
+      save_rect(0, false);
+      font_draw_text(FG_RANGE, "7", SAVE_X + 10, 0, base, ALIGN_LEFT, ink, DENSITY_FULL);
+      const bool any = saved_ink_of(0, &ink, &l, &t, &r, &b);
+      save_rect(0, true);
+      if (any) base += s_day_ink_top - t, deg_top = s_day_ink_top;
+    }
+    font_draw_text(FG_RANGE, text, start, 0, base, ALIGN_LEFT, ink, DENSITY_FULL);
+    draw_dots(184 + TEMP_DX, deg_top, DEGREE_BITS, 7, 7, 1, 1, true, ink);
     return;
   }
-  // In segments or dots: a minus only below zero, then lit digits 16 px wide (a narrow 1).
-  if (neg && s_matrix) draw_matrix_sign(start, y, h, false, 3, ink);
-  else if (neg) draw_segments(start, y, 7, h, SEG_G, SEG_G, ink);
-  draw_number(start + (neg ? 9 : 0), y, 16, h, text, ink);
-  draw_dots(184 + TEMP_DX, y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
+  // In segments or dots: a minus only below zero, then lit digits 16 px wide (a narrow 1); their top
+  // (an 8's, drawn, measured and wiped first) and the degree mark's level with the weekday's.
+  int dy = 0;
+  if (s_day_ink_top >= 0) {
+    int l, t, r, b;
+    save_rect(0, false);
+    draw_number(SAVE_X + 10, y, 16, h, "8", ink);
+    if (saved_ink_of(0, &ink, &l, &t, &r, &b)) dy = s_day_ink_top - t;
+    save_rect(0, true);
+  }
+  if (neg && s_matrix) draw_matrix_sign(start, y + dy, h, false, 3, ink);
+  else if (neg) draw_segments(start, y + dy, 7, h, SEG_G, SEG_G, ink);
+  draw_number(start + (neg ? 9 : 0), y + dy, 16, h, text, ink);
+  draw_dots(184 + TEMP_DX, s_day_ink_top >= 0 ? s_day_ink_top : y, DEGREE_BITS, 7, 7, 1, 1, true, ink);
 }
 
 // The dotted LCD background: the unlit segments' colour on a quarter of the background's pixels
@@ -1980,9 +2007,6 @@ static void draw_panel_bevel(void) {
 }
 
 // A rectangle of the framebuffer, kept while the battery is tried out on the LCD's background.
-#define SAVE_X 110
-#define SAVE_W (LCD_X + LCD_W - SAVE_X)
-#define SAVE_H 80
 static uint8_t s_save[SAVE_H][SAVE_W];
 static void save_rect(int y0, bool restore) {
   for (int r = 0; r < SAVE_H; r++) {
@@ -2034,6 +2058,16 @@ static void draw_lcd(void) {
     draw_day(weekday_x(), WEEKDAY_Y, DAYS[s_now.tm_wday], s_col[COL_WEEKDAY]);
   }
   draw_month_day();
+  {  // (the weekday's and day's ink top, which the temperature's lines up with)
+    // (solid ink: its colour or two thirds of the way to it, as saved_ink_of counts)
+    const uint8_t s1 = s_col[COL_WEEKDAY].argb, s2 = mix_color(s_col[COL_WEEKDAY], s_lcd, 2).argb;
+    s_day_ink_top = -1;
+    for (int y = 0; y < BOX_TOP + WX_H && s_day_ink_top < 0; y++) {
+      GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
+      for (int x = row.min_x; x < SAVE_X && x <= row.max_x; x++)
+        if (row.data[x] == s1 || row.data[x] == s2) { s_day_ink_top = y; break; }
+    }
+  }
   use_digits(AREA_TIME);
   {  // (and where its ink ends on the right)
     static uint32_t a[SIG_MAX], b[SIG_MAX];

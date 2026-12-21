@@ -19,6 +19,8 @@ Every element must line up with its neighbours, every time, without being asked:
 
 - Left edge: weekday, heart (status row) and the time's first digit box all start at x 4.
 - Right edge (x 197): the temperature's degree mark, the steps scale, the battery digits and its %.
+- Top row: the weekday, day, temperature digits and degree mark share one ink top (the temperature
+  is moved to the weekday's measured top).
 - The time's right edge: PM (the status row's last item) and the Bluetooth-off icon (on its own row,
   centred between the status row's bottom and the time's top).
 - The steps scale runs from 4 px under the temperature (measured) to level with the time's bottom
@@ -31,6 +33,11 @@ Every element must line up with its neighbours, every time, without being asked:
 - The battery stands on the low / high / feels-like digits' bottom row.
 
 ## Check before showing a preview
+
+Every item lines up on BOTH axes with whatever shares its row or column: tops, bottoms, left and right
+edges, by measured ink. Check every row and column on the face, not only the one being changed:
+top row tops (`top-row.js`), icon gaps (`icon-gaps.js`), right column (`right-column.js`), status
+row gaps (`status-row.js`), battery (`battery.js`), clock gaps (`clock-gaps.js`).
 
 Run the checks in `tools/check` (see its README) across all 14 digit styles, 12 and 24 hour,
 several times (00:00, 01:47, 11:11, 20:08, 23:59) and extreme values. Fix anything they flag,
