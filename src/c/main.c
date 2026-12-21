@@ -1128,26 +1128,30 @@ static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, i
 static void draw_steps(void) {
   const GColor ink = s_col[COL_WEEKDAY];
   if (NO_BAR) {
-    // A scale of 3 px cells between square brackets (their ends turned in), at the right edge (which
-    // the battery and its % share), from level with the temperature's top (measured) down to level
-    // with the time's bottom (time_rows), lit from the bottom up to the goal. (The count is in the
-    // status row: draw_bottom_bezel.)
+    // A scale of ten blocks (a tenth of the goal each, lit from the bottom up) between square brackets
+    // (their ends turned in), at the right edge (which the temperature, the battery and its % share),
+    // from 4 px under the temperature (measured) down to level with the time's bottom (time_rows).
+    // (The count is in the status row: draw_bottom_bezel.)
+    enum { BLOCKS = 10, BLOCK_GAP = 3 };
     const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
     int top, bottom;
     time_rows(&top, &bottom);
-    const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1, cx = x0 + cap / 2;
-    top = s_temp_ink_top >= 0 ? s_temp_ink_top : BOX_TOP;
+    const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1;
+    top = (s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1) + 5;
     fill(x0, top, cap, 2, ink, false);
     fill(x0, top + 2, 2, 3, ink, false);
     fill(x1 - 1, top + 2, 2, 3, ink, false);
     fill(x0, bottom - 1, cap, 2, ink, false);
     fill(x0, bottom - 4, 2, 3, ink, false);
     fill(x1 - 1, bottom - 4, 2, 3, ink, false);
-    const int st = top + 5, sb = bottom - 5, span = sb - st;
-    const int lit_top = sb - (s_steps <= 0 ? 0 : s_steps >= goal ? span : span * s_steps / goal);
-    for (int y = sb - 3; y >= st; y -= 4) {
-      const bool lit = y + 2 >= lit_top;
-      fill(cx - 2, y, 5, 3, lit ? ink : s_ghost, !lit);
+    // The blocks fill the rows between the brackets (3 px from each), 3 px apart, as wide as the
+    // room between the brackets' ends (their heights differ by at most 1 px).
+    const int st = top + 5, sb = bottom - 4, span = sb - st;  // (rows st to sb - 1)
+    const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? BLOCKS : s_steps * BLOCKS / goal;
+    for (int k = 0; k < BLOCKS; k++) {  // (k from the top; lit from the bottom)
+      const int ya = st + k * (span + BLOCK_GAP) / BLOCKS, yb = st + (k + 1) * (span + BLOCK_GAP) / BLOCKS - BLOCK_GAP;
+      const bool on = BLOCKS - 1 - k < lit;
+      fill(x0 + 2, ya, cap - 4, yb - ya, on ? ink : s_ghost, !on);
     }
     return;
   } else {
@@ -1775,7 +1779,7 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
 // font, or lit segments or dots 16 px wide), with a minus only below zero.
 // With no bottom bar, the temperature (its degree mark) ends on the right edge the steps scale, the
 // status row and the battery share; otherwise on the time's.
-#define TEMP_DX (NO_BAR ? (s_time_right >= 0 ? s_time_right : TIME_RIGHT - 1) - 190 : 0)
+#define TEMP_DX (NO_BAR ? STEPS_COL_RIGHT - 190 : 0)
 static int top_temp_start(void) {
   const bool valid = weather_valid();
   const int temp = display_temp(s_weather.temp);

@@ -18,11 +18,12 @@ Every element must line up with its neighbours, every time, without being asked:
 ### Current layout (weather panel "part of the bottom bar", no bottom bar)
 
 - Left edge: weekday, heart (status row) and the time's first digit box all start at x 4.
-- Right edge (x 197): the steps scale, the battery digits and its %.
-- The time's right edge: PM (the status row's last item), the Bluetooth-off icon (on its own row, centred
-  between the status row's bottom and the time's top) and the temperature's degree mark.
-- The steps scale runs from level with the temperature's top (measured) to level with the time's
-  bottom row; at least 8 px between it and the battery's %.
+- Right edge (x 197): the temperature's degree mark, the steps scale, the battery digits and its %.
+- The time's right edge: PM (the status row's last item) and the Bluetooth-off icon (on its own row,
+  centred between the status row's bottom and the time's top).
+- The steps scale runs from 4 px under the temperature (measured) to level with the time's bottom
+  row: ten blocks (a tenth of the goal each), 3 px apart and 3 px inside the brackets; at least
+  8 px between it and the battery's %.
 - Status row gaps are 8 px of visible ink (bezel_ink_width; the rain pill's padding counts only when
   the pill shows): heart rate, rain, steps (feet icon + count), PM. The count is the full
   number at the heart rate's size, else at the rain's, else the short form; if none fits, PM is
