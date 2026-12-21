@@ -84,7 +84,7 @@ module.exports = [
       { "type": "heading", "defaultValue": "Steps" },
       {
         "type": "select", "messageKey": "StepsGoal", "label": "Daily step goal", "defaultValue": "10000",
-        "description": "The top of the steps scale: a tick every tenth, or with the low / high / feels-like in the bottom bar, a block every tenth.",
+        "description": "The top of the steps scale beside the time: a block every tenth.",
         "options": [
           { "label": "5,000", "value": "5000" },
           { "label": "6,000", "value": "6000" },
@@ -103,16 +103,6 @@ module.exports = [
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Bottom bar" },
-      {
-        "type": "select", "messageKey": "WeatherPanel", "label": "Low / high / feels-like", "defaultValue": "plain",
-        "description": "Today's low, high and feels-like temperatures: in the bottom bar (with the heart rate, rain and steps moving up under the weekday), or on the screen above it, on the screen's background, shaded or with 25% dots.",
-        "options": [
-          { "label": "In the bottom bar", "value": "bar" },
-          { "label": "On the screen", "value": "plain" },
-          { "label": "On the screen, shaded", "value": "shaded" },
-          { "label": "On the screen, 25% dots", "value": "dots" }
-        ]
-      },
       {
         "type": "select", "messageKey": "CaseColor", "label": "Color", "defaultValue": "black",
         "description": "Its text stays readable (black or white) unless Use custom colors is on.",
@@ -171,7 +161,7 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "DigitStyle", "label": "Digit style", "defaultValue": "segment",
-        "description": "Every number on the LCD (not the top and bottom bars), with faint unlit segments or dots. Hollow segments and the Modern styles show the weekday in 14-segment letters; the Dot matrix styles and Dotted segments in dots.",
+        "description": "Every number on the LCD (not the heart rate, rain and steps row), with faint unlit segments or dots. Hollow segments and the Modern styles show the weekday in 14-segment letters; the Dot matrix styles and Dotted segments in dots.",
         "options": [
           { "label": "7-segment", "value": "segment" },
           { "label": "Classic Bold", "value": "classicbold" },
@@ -211,7 +201,7 @@ module.exports = [
       {
         "type": "toggle", "messageKey": "ShowRain", "label": "Chance of rain",
         "defaultValue": true,
-        "description": "While rain is possible in the next hour (above 0%), a pill with a raindrop and the chance (e.g. 40%) in the middle of the bottom bezel. From the weather, for your location."
+        "description": "While rain is possible in the next hour (above 0%), a raindrop and the chance (e.g. 40%) in the row under the weekday, after the heart rate. From the weather, for your location."
       },
       {
         "type": "select", "messageKey": "LcdBackground", "label": "Screen background", "defaultValue": "plain",
@@ -256,7 +246,7 @@ module.exports = [
       { "type": "heading", "defaultValue": "Custom colors" },
       {
         "type": "toggle", "messageKey": "CustomColors", "label": "Use custom colors", "defaultValue": false,
-        "description": "Choose the color of every part of the watch face except the case, which keeps its Case color. While on, Inverted colors is ignored. The watch has 64 colors, so a color is rounded to the nearest one. Unlit segments are drawn as faint dots, so they look paler than the color you pick."
+        "description": "Choose the color of every part of the watch face except the bottom bar, which keeps its Bottom bar color. While on, Inverted colors is ignored. The watch has 64 colors, so a color is rounded to the nearest one. Unlit segments are drawn as faint dots, so they look paler than the color you pick."
       },
       colorHeading("Heart rate, rain, PM, Bluetooth"),
       colorItem("ColBadge", "Heart", "ffffff"),
@@ -276,7 +266,6 @@ module.exports = [
       colorItem("ColMinutes", "Minute digits", "000000"),
       colorHeading("Bottom row"),
       colorItem("ColTopRight", "Low / high / feels-like, arrows and FL", "000000"),
-      colorItem("ColTopLeft", "Low / high / feels-like shade (on the screen, shaded or 25% dots)", "aaaaaa"),
       colorItem("ColDate", "Battery", "000000"),
       colorItem("ColRules", "Divider lines", "000000"),
       colorItem("ColRight", "Temperature", "000000")

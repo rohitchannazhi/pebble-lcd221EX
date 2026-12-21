@@ -33,19 +33,13 @@ module.exports = function () {
 
     // The individual colours only matter while "Use custom colors" is on (they are all in the
     // group "colors"); the Inverted switch is replaced by them then. (Case color always applies.)
-    // (The low / high / feels-like shade only when they're on the screen, shaded or with dots: in the
-    // bottom bar they take the bar's color.)
     var customColors = item('CustomColors'), inverted = item('Inverted');
-    var panel = item('WeatherPanel'), shade = item('ColTopLeft');
     function syncColors() {
       var on = !!customColors.get();
       clayConfig.getItemsByGroup('colors').forEach(function (it) { if (on) it.show(); else it.hide(); });
-      var shaded = panel.get() === 'shaded' || panel.get() === 'dots';
-      if (on && shaded) shade.show(); else shade.hide();
       if (on) inverted.hide(); else inverted.show();
     }
     customColors.on('change', syncColors);
-    panel.on('change', syncColors);
     syncColors();
 
     // Live preview: the face as it would look with the settings as they are now, before Save.

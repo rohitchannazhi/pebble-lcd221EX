@@ -15,7 +15,7 @@ Every element must line up with its neighbours, every time, without being asked:
 - **Measure on the watch, not by guessing.** When a position depends on what a font draws, the
   face draws it, measures it and wipes it (see `save_rect` / `saved_ink` in `src/c/main.c`).
 
-### Current layout (weather panel "part of the bottom bar", no bottom bar)
+### Layout (the only one: the low / high / feels-like in the bottom bar, a status row under the weekday)
 
 - Left edge: weekday, heart (status row) and the time's first digit box all start at x 4.
 - Right edge (x 197): the temperature's degree mark, the steps scale and the battery's % (or, at 100
