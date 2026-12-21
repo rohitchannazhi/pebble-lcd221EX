@@ -18,7 +18,9 @@ Every element must line up with its neighbours, every time, without being asked:
 ### Current layout (weather panel "part of the bottom bar", no bottom bar)
 
 - Left edge: weekday, heart (status row) and the time's first digit box all start at x 4.
-- Right edge (x 197): the temperature's degree mark, the steps scale, the battery digits and its %.
+- Right edge (x 197): the temperature's degree mark and the steps scale; the battery at 100 (FULL).
+  Below 100 the battery is centred (by its solid ink, within 1 px) in the room 100 fills, x 163 to
+  197, with its % on the digits' right edge.
 - Top row: the weekday, day, temperature digits and degree mark share one ink top (the temperature
   is moved to the weekday's measured top).
 - The time's right edge: PM (the status row's last item) and the Bluetooth-off icon (on its own row,
@@ -39,9 +41,9 @@ Every element must line up with its neighbours, every time, without being asked:
 Every item lines up on BOTH axes with whatever shares its row or column: tops, bottoms, left and right
 edges, by measured ink. Check every row and column on the face, not only the one being changed:
 top row tops (`top-row.js`), icon gaps (`icon-gaps.js`), right column (`right-column.js`), status
-row gaps (`status-row.js`), battery (`battery.js`), clock gaps (`clock-gaps.js`).
+row gaps (`status-row.js`), battery (`battery.js`, `battery-centre.js`), clock gaps (`clock-gaps.js`).
 
-Run the checks in `tools/check` (see its README) across all 14 digit styles, 12 and 24 hour,
+Run the checks in `tools/check` (see its README) across all 15 digit styles (Blocky included), 12 and 24 hour,
 several times (00:00, 01:47, 11:11, 20:08, 23:59) and extreme values. Fix anything they flag,
 then look at a zoomed render. Do not show the user a layout you haven't measured.
 

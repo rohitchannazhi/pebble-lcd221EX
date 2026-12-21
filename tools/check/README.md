@@ -23,6 +23,7 @@ ColDate 0xFFFF00 for the battery, ColPm 0x00FFFF) so the scripts can tell them a
   against the low / high / feels-like digits.
 - `steps-column.js`: the steps brackets against the time's top and bottom, gaps to the heart
   and the panel. Labels must start with the style name.
+- `battery-centre.js`: the battery centred (by solid ink) when not 100, its % on the digits' right.
 - `top-row.js`: the weekday/day, temperature digits and degree mark share one ink top.
 - `icon-gaps.js`: the weather icon's clearance from the day and the temperature.
 - `scale-top.js`: the steps scale's top level with the status row's digits.

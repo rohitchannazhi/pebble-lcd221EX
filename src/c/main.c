@@ -470,13 +470,22 @@ static void draw_dots(int x, int y, const char *bits, int cols, int rows, int pi
 
 // Dot-matrix cell: lit dots solid, the rest as ghosts (if enabled). Dots are
 // dot_w x dot_h rectangles on a px x py grid.
+// A lit dot; with s_solid_digits, a solid block: as wide and tall as its spacing (the last column and
+// row as the dots), so the digit is bold but ends where its dots would.
+static bool s_solid_digits;  // while drawing the bottom row: dot-matrix digits in solid blocks
+static void fill_lit_dot(int x, int y, int cols, int rows, int c, int r, int px, int py, int dot_w, int dot_h,
+                         GColor ink) {
+  const bool solid = s_solid_digits;
+  fill(x + c * px, y + r * py, solid && c + 1 < cols ? px : dot_w, solid && r + 1 < rows ? py : dot_h, ink, false);
+}
 static void draw_matrix(int x, int y, const char *bits, int cols, int rows, int px, int py, int dot_w,
                         int dot_h, GColor ink) {
   for (int r = 0; r < rows; r++) {
     for (int c = 0; c < cols; c++) {
       bool lit = bits && bits[r * cols + c] == '#';
       if (!lit && !s_settings.ghosts) continue;
-      fill(x + c * px, y + r * py, dot_w, dot_h, lit ? ink : s_ghost, !lit);
+      if (lit) fill_lit_dot(x, y, cols, rows, c, r, px, py, dot_w, dot_h, ink);
+      else fill(x + c * px, y + r * py, dot_w, dot_h, s_ghost, true);
     }
   }
 }
@@ -522,7 +531,8 @@ static bool s_blocky;  // Blocky dot matrix: its 1 is as wide as the other digit
 static void draw_matrix_digit(int x, int y, int w, int h, int value, GColor ink, bool ghosts) {
   const char *bits = (value >= 0 && value <= DIGIT_MINUS) ? s_matrix_digits[value] : NULL;
   const int px = w / 5, py = h / 7;
-  // (Blocky digits too small for gaps between their dots, 3 px or less apart: solid blocks.)
+  // (Blocky digits too small for gaps between their dots, 3 px or less apart: solid blocks. The
+  // bottom row's are solid too: s_solid_digits.)
   const bool solid = s_blocky && px <= 3;
   if (s_blocky && !solid) {  // finer: each of the 5x7 cells as 2x2 dots (a 10x14 grid filling the box)
     for (int j = 0; j < 14; j++) {
@@ -544,7 +554,7 @@ static void draw_matrix_digit(int x, int y, int w, int h, int value, GColor ink,
     return;
   }
   for (int i = 0; bits && i < 35; i++) {
-    if (bits[i] == '#') fill(x + i % 5 * px, y + i / 5 * py, dw, dh, ink, false);
+    if (bits[i] == '#') fill_lit_dot(x, y, 5, 7, i % 5, i / 5, px, py, dw, dh, ink);
   }
 }
 
@@ -595,10 +605,10 @@ static void draw_seg14_text(int x, int y, int w, int h, int pitch, const char *t
 // box `h` tall, `px` px apart.
 static void draw_matrix_sign(int x, int y, int h, bool one, int px, GColor ink) {
   static const char ONE[] = ".#.##..#..#..#..#.###";
-  const int py = h / 7, dh = py - (py >= 8 ? 2 : 1);
+  const int py = h / 7, dh = py - (py >= 8 ? 2 : 1), dw = px - 1;
   y += (h - (7 * py - (py - dh))) / 2;
-  if (one) draw_matrix(x, y, ONE, 3, 7, px, py, px - 1, dh, ink);
-  else draw_matrix(x, y + 3 * py, "###", 3, 1, px, py, px - 1, dh, ink);
+  if (one) draw_matrix(x, y, ONE, 3, 7, px, py, dw, dh, ink);
+  else draw_matrix(x, y + 3 * py, "###", 3, 1, px, py, dw, dh, ink);
 }
 
 // ---------------------------------------------------------------------------
@@ -2116,7 +2126,9 @@ static void draw_lcd(void) {
     s_col[COL_TOP_RIGHT] = bar_ink();
     s_col[COL_RULES] = mix_color(bar_ink(), bar_bg(), 1);
   }
+  s_solid_digits = true;
   draw_temperature_range();
+  s_solid_digits = false;
   s_lcd = lcd;
   s_col[COL_TOP_RIGHT] = text;
   s_col[COL_RULES] = rules;
@@ -2349,7 +2361,9 @@ static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
 static void draw_battery_digits(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base,
                                 GColor ink) {
   if (!font) {
+    s_solid_digits = true;
     draw_number(x, base - range_digit_h(w), w, range_digit_h(w), text, ink);
+    s_solid_digits = false;
     return;
   }
   int ink_end = 1 << 14;  // the last glyph's ink's right edge (exclusive)
@@ -2426,8 +2440,12 @@ static void draw_battery(GContext *ctx) {
     const InkBox kf = try_battery("FULL", font, FG_LABEL, 0, false, px, pbase, y0, ink);
     if (kf.any && kf.r - kf.l <= max_right - min_left) k = kf, g = FG_LABEL, tight = false, full = true;
   }
-  // Right-aligned with the time, or as little further right as it needs.
-  const int kw = k.r - k.l, x_right = right - kw >= min_left ? right : min_left + kw;
+  // Right-aligned with the time, or as little further right as it needs. (With no bottom bar: centred
+  // in the room 100 fills, between the divider's clearance and the right edge, unless it's 100.)
+  const int kw = k.r - k.l;
+  const bool centred = NO_BAR && !full && s_battery.charge_percent < 100 && kw <= max_right - min_left;
+  const int x_right = centred ? min_left + (max_right - min_left - kw + 1) / 2 + kw
+      : right - kw >= min_left ? right : min_left + kw;
   // (Tried again where it goes: dotted digits' dots fall on a grid, so their ink can move a pixel.)
   int fx = px + x_right - k.r, fbase = pbase + bottom - k.b;
   const char *const shown = full ? "FULL" : text;
@@ -2445,6 +2463,23 @@ static void draw_battery(GContext *ctx) {
                     fbase += bottom - k2.b - (bottom - k2.b > 0 ? 1 : bottom - k2.b < 0 ? -1 : 0);
     k = k2, k.t += bottom - k2.b;
   }
+  int pct_right = k.r;  // (the %'s right edge: the digits')
+  if (centred) {
+    // Centred by its solid ink as it lands (not unlit segments or a font's faint edges): moved until
+    // the room left of it and right of it differ by a pixel at most.
+    for (int tries = 0; tries < 3; tries++) {
+      int l, t, r, b;
+      save_rect(y0, false);
+      draw_battery_digits(shown, font, g, w, tight, fx, fbase, ink);
+      const bool any = saved_ink_of(y0, &ink, &l, &t, &r, &b);
+      save_rect(y0, true);
+      if (!any) break;
+      pct_right = r;
+      const int dx = (min_left + max_right - l - r) / 2;
+      if (!dx) break;
+      fx += dx;
+    }
+  }
   draw_battery_digits(shown, font, g, w, tight, fx, fbase, ink);
   if (full) {
     graphics_release_frame_buffer(ctx, s_fb);
@@ -2457,7 +2492,7 @@ static void draw_battery(GContext *ctx) {
   int pl, pt, pr, pb;
   const bool any = saved_ink(y0, &pl, &pt, &pr, &pb);
   save_rect(y0, true);
-  if (any) bezel_draw_text_on(BG_SMALL, "%", px + x_right - pr, y0 + 2 + (k.t - BATTERY_PCT_GAP) - pb, ink, s_lcd, DENSITY_FULL);
+  if (any) bezel_draw_text_on(BG_SMALL, "%", px + pct_right - pr, y0 + 2 + (k.t - BATTERY_PCT_GAP) - pb, ink, s_lcd, DENSITY_FULL);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
