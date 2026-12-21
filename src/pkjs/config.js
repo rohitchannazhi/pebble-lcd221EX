@@ -105,7 +105,7 @@ module.exports = [
       { "type": "heading", "defaultValue": "Appearance" },
       {
         "type": "select", "messageKey": "CaseColor", "label": "Bottom bar color", "defaultValue": "black",
-        "description": "The case: the bottom bar under the screen (with the weather panel part of the bottom bar, the panel too) and the screen's cut corners.",
+        "description": "The case: the bottom bar under the screen (with the weather panel part of the bottom bar, the panel too, unless Use custom colors is on: then the Weather panel background color) and the screen's cut corners.",
         "options": [
           { "label": "Black", "value": "black" },
           { "label": "Dark gray", "value": "darkgray" },
@@ -200,7 +200,7 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "WeatherPanel", "label": "Weather panel", "defaultValue": "plain",
-        "description": "The background behind today's low, high and feels-like: the screen's own, shaded, or with 25% dots (in light gray, dark gray with Inverted colors, or the Weather panel background color with Use custom colors on); or part of the bottom bar: in the Bottom bar color (and its dots), with no separate bottom bar below it. At night (Night mode), part of the bottom bar is black with white numbers.",
+        "description": "The background behind today's low, high and feels-like: the screen's own, shaded, or with 25% dots (in light gray, dark gray with Inverted colors, or the Weather panel background color with Use custom colors on); or part of the bottom bar: in the Bottom bar color, or the Weather panel background color with Use custom colors on (and the bottom bar's dots), with no separate bottom bar below it. At night (Night mode), part of the bottom bar is black with white numbers.",
         "options": [
           { "label": "Plain", "value": "plain" },
           { "label": "Shaded", "value": "shaded" },
@@ -271,7 +271,7 @@ module.exports = [
       colorItem("ColMinutes", "Minute digits", "000000"),
       colorHeading("Bottom row"),
       colorItem("ColTopRight", "Weather panel: low / high / feels-like, arrows and FL", "000000"),
-      colorItem("ColTopLeft", "Weather panel background (Shaded or 25% dots)", "aaaaaa"),
+      colorItem("ColTopLeft", "Weather panel background (Shaded, 25% dots or part of the bottom bar)", "aaaaaa"),
       colorItem("ColDate", "Battery", "000000"),
       colorItem("ColRules", "Divider lines", "000000"),
       colorItem("ColRight", "Temperature", "000000")
