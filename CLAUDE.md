@@ -20,9 +20,9 @@ Every element must line up with its neighbours, every time, without being asked:
 - Left edge: weekday, the status row's first item and the time's first digit box all start at x 4.
 - Right edge (x 197): the temperature's degree mark, the heart and the heart rate (three digits; one
   or two are centred by their solid ink, within 1 px, in x 163 to 197).
-- The time spans x 4 to 195 (4 px from each edge of the screen; its digit boxes 38 x 80, a font's
-  digits 76 px tall), centred between the status row's pills and the bottom bar (8 px above, 7 to 8
-  below in the segment styles). The P pill (status row, 12-hour time after noon) ends on the
+- The time spans x 4 to 195 (4 px from each edge of the screen; its digit boxes 37 x 78, a font's
+  digits 74 px tall), between the status row's pills and the battery plate: 6 px above and 7 below
+  in the segment styles (the plate can't go lower: it keeps 5 px over the low / high / feels-like). The P pill (status row, 12-hour time after noon) ends on the
   time's measured right edge.
 - Top row: the weekday, day, temperature digits and degree mark share one ink top (the temperature
   is moved to the weekday's measured top).

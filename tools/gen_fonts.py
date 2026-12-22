@@ -35,7 +35,7 @@ WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
 # and the widest texts (their ink) with the room they get. Too wide, a group is first narrowed
 # (down to MIN_SQUEEZE of its width), then made smaller.
 GROUPS = [
-    ("time", DIGITS + ":", "8", 76, [(d, 44) for d in DIGITS]),
+    ("time", DIGITS + ":", "8", 74, [(d, 43) for d in DIGITS]),
     # (Also the day of the month beside it, at the same size: "MON 05" must fit before the weather.)
     ("weekday", "ADEFHIMNORSTUW" + DIGITS, "M", 24, [(w, 64) for w in WEEKDAYS] + [("WED30", 92)]),
     ("date", DIGITS + "-", "8", 26, [("00", 30), ("00-00", 110)]),

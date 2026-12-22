@@ -950,9 +950,9 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // move down by the bar's height (BAR_GAIN), and the heart rate, the chance of rain, PM and
 // Bluetooth go in a status row on the LCD between the weekday's row and the time.
 #define BAR_GAIN (BEZEL_H + 2)
-#define TIME_Y (56 + BAR_GAIN - 11)  // (centred between the status row and the bottom bar)
-#define TIME_W 38
-#define TIME_H 80
+#define TIME_Y (56 + BAR_GAIN - 13)  // (6 px under the status row in the segment styles; as much over the plate)
+#define TIME_W 37
+#define TIME_H 78
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
 // The steps column, left of the time (with no bottom bar, the steps are right of it instead: the
 // time starts at the weekday's and the heart's left edge).
@@ -1072,8 +1072,8 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  const int X[4] = { STEPS_W + 2, STEPS_W + 46, STEPS_W + 109, TIME_RIGHT - TIME_W };
-  const int colon_x = STEPS_W + 92;
+  const int X[4] = { STEPS_W + 2, STEPS_W + 45, STEPS_W + 111, TIME_RIGHT - TIME_W };
+  const int colon_x = STEPS_W + 93;
   enum { FONT_TIME_DX = 0 };
   // (PM is on the bottom bezel, beside BT.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
