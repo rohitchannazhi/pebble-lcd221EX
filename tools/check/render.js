@@ -42,7 +42,8 @@ function render(spec, settings){
   if(spec.feels!==undefined&&api.preview_feels)api.preview_feels(spec.feels);
   if(spec.rain!==undefined)api.preview_rain(spec.rain);
   if(spec.condition)api.preview_condition(spec.condition);
-  if(spec.wx!==undefined&&api.preview_wx)api.preview_wx(spec.wx);
+  if(spec.hr!==undefined&&api.preview_hr)api.preview_hr(spec.hr);
+  if(spec.bt!==undefined&&api.preview_bt)api.preview_bt(spec.bt);
   api.preview_begin();
   Object.keys(settings).forEach(function(k){var v=settings[k],str=api.preview_str(),u=heap();
     if(typeof v==='number'){for(var i=0;i<k.length;i++)u[str+i]=k.charCodeAt(i);u[str+k.length]=0;api.preview_add_int(v);}

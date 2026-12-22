@@ -163,7 +163,7 @@ static const uint8_t COLOR_DEFAULTS[COL_COUNT] = {
   [COL_CHG] = GColorBlackARGB8, [COL_SIG] = GColorBlackARGB8, [COL_MUTE] = GColorBlackARGB8,
   [COL_HOURS] = GColorBlackARGB8, [COL_COLON] = GColorBlackARGB8, [COL_MINUTES] = GColorBlackARGB8,
   [COL_PM] = GColorWhiteARGB8,
-  [COL_DST] = GColorBlackARGB8, [COL_DATE] = GColorBlackARGB8, [COL_RULES] = GColorBlackARGB8,
+  [COL_DST] = GColorBlackARGB8, [COL_DATE] = GColorWhiteARGB8, [COL_RULES] = GColorBlackARGB8,
   [COL_RIGHT] = GColorBlackARGB8,
 };
 
@@ -944,7 +944,7 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // move down by the bar's height (BAR_GAIN), and the heart rate, the chance of rain, PM and
 // Bluetooth go in a status row on the LCD between the weekday's row and the time.
 #define BAR_GAIN (BEZEL_H + 2)
-#define TIME_Y (56 + BAR_GAIN + 2)  // (2 px closer to the panel than the bar's height: the Bluetooth-off row above it keeps 4 px each side)
+#define TIME_Y (56 + BAR_GAIN - 4)  // (with Bluetooth off in the status row, nothing between it and the time: more room for the bar)
 #define TIME_W 35
 #define TIME_H 74
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
@@ -954,13 +954,12 @@ _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, n
 #define TIME_RIGHT (STEPS_W + 140 + TIME_W)  // the time's right edge (its last digit box's)
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
-#define ROW3_LINE_Y (144 + BAR_GAIN)
+#define ROW3_LINE_Y (138 + BAR_GAIN)
 // The status row's middle (with no bottom bar); the heart at its left, level with the weekday and
 // the time, the heart rate after it; the steps scale at the right, its right edge (inclusive) level
 // with the status row's last item's.
 #define STATUS_MID (BOX_TOP + WX_H + 12)  // (6 px under the weekday row)
-#define STATUS_HEART_X 4
-#define STATUS_HR_X (STATUS_HEART_X + 17)
+#define STATUS_LEFT 4  // (the weekday's left edge)
 #define STEPS_COL_RIGHT (LCD_X + LCD_W - 3)
 #define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
 
@@ -1504,6 +1503,7 @@ static int last_changed(const uint32_t *before, const uint32_t *after, int n) {
 }
 static int s_time_ink_right = -1;    // the time's ink's right edge (exclusive), or -1
 static int s_range_ink_bottom = -1;  // the low / high / feels-like ink's bottom row, or -1
+static int s_range_ink_top = -1;     // and its top row (marks included), or -1
 #define TIME_SIG_X 100
 
 static void draw_temperature_range(void) {
@@ -1521,6 +1521,8 @@ static void draw_temperature_range(void) {
   rect_sigs(LCD_X, sy, ROW3_DIV_X - LCD_X, sh, false, sb);
   const int last = last_changed(sa, sb, sh);
   s_range_ink_bottom = last < 0 ? -1 : sy + last;
+  s_range_ink_top = -1;
+  for (int k = 0; k < sh && k < SIG_MAX; k++) if (sa[k] != sb[k]) { s_range_ink_top = sy + k; break; }
   const int h = font_active() ? font_height(FG_RANGE) : range_digit_h(w);
   const int dh = h > RANGE_DIGIT_H ? h : RANGE_DIGIT_H, base = row3_base(dh);
   draw_range_divider(RANGE_DIV_X, base - dh - 2, base + 1);
@@ -1551,6 +1553,73 @@ static int panel_tab_dip(int x) {
   return d < 0 ? 0 : d > 3 ? 3 : d;
 }
 
+static GColor bar_bg(void);
+static GColor bar_ink(void);
+static GColor dot_color_on(GColor c);
+static void draw_rules(void);
+// The battery, part of the bottom bar's border: its % on a plate set into the line near its left end,
+// and its charge as ten dashes along the border's path (the border made thicker).
+static void draw_charge_border(void) {
+  const int pct = s_battery.charge_percent, cap = BEZEL_CAP[BG_SMALL];
+  const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12;
+  // The plate and the charge: with custom colours their own (Battery plate and charge), unless that
+  // wouldn't show on the screen or the bar; else the border's.
+  const bool own = s_colors.enabled && !s_night;
+  const GColor oc = s_col[COL_CHG];
+  const GColor c = own && oc.argb != s_lcd.argb && oc.argb != bar_bg().argb ? oc : s_col[COL_RULES];
+  char text[6];
+  snprintf(text, sizeof(text), "%d%%", pct);
+  const int tw = bezel_ink_width(BG_SMALL, text), twm = bezel_ink_width(BG_SMALL, "100%");
+  const int yl = y0 + panel_tab_dip(0);              // the line's row at the left end (2 px: yl, yl + 1)
+  // The plate's rows: 1 px around the label, centred on the line, unless that comes within 4 px of
+  // the time's bottom or (with its 1 px moat) of the low / high / feels-like ink.
+  int top, bottom;
+  time_rows(&top, &bottom);
+  const int ph = cap + 2, rt = s_range_ink_top > 0 ? s_range_ink_top : y0 + 10;
+  int pt = yl - (ph - 2) / 2;
+  if (pt + ph + 1 + 4 > rt) pt = rt - 5 - 1 - ph;
+  if (pt < bottom + 5) pt = bottom + 5;
+  const int pb = pt + ph - 1;
+  // Ten dashes of one pitch D along the border: one on the line left of the plate (from the screen's
+  // edge), 4 px, the plate (sized for "100%", so it stays put), 4 px, and nine along the rest of the
+  // path: the top line (with its Center tab step), the 45-degree arm and the divider to the bottom.
+  // A dash is D - 2 steps long (2 px gaps). D + 2 + (3 + twm + 3) + 4 + 9 D = the path, so:
+  const int ye = PBL_DISPLAY_HEIGHT - 1;
+  const int C = xd + ye - y0 - arm + 1 - 2 - 6 - 4;   // the path's steps less the fixed ones
+  const int D = (C - twm) / 10, rem = (C - twm) - 10 * D;  // (the remainder widens the plate's padding)
+  const int px0 = D + 2, px1 = px0 + 3 + twm + 3 + rem - 1;
+  // The plate (corners cut 2 px), straight on the bar where it overlaps it.
+  for (int y = pt; y <= pb; y++) {
+    const int cut = y - pt < 2 ? 2 - (y - pt) : pb - y < 2 ? 2 - (pb - y) : 0;
+    fill(px0 + cut, y, px1 - px0 + 1 - 2 * cut, 1, c, false);
+  }
+  // Its label: with custom colours its own (Battery text) unless that's the plate's; else the screen's
+  // colour where that reads on the plate, else black or white.
+  const GColor tc = own && s_col[COL_DATE].argb != c.argb ? s_col[COL_DATE]
+      : is_dark(c) != is_dark(s_lcd) ? s_lcd : is_dark(c) ? GColorWhite : GColorBlack;
+  bezel_draw_text_on(BG_SMALL, text, px0 + 3 + (rem + twm - tw + 1) / 2, pt + 1, tc, c, DENSITY_FULL);
+  // A charged dash is the border 4 px thick (1 px more on either side; 3 px, centred, on a Ruler hairline); the rest stays as it is.
+  const int n = (pct + 5) / 10, gx1 = px1 + 1 + 4;
+  const int L1 = xd - arm - gx1, K = L1 + arm + (ye - (y0 + arm) + 1);
+  const GColor ink = c;  // same colour as the border and the plate
+  const int th = s_settings.line_style == LINES_RULER ? 3 : 4;  // (centred on a Ruler's 1 px hairline)
+  for (int x = 0; x < D - 2 && n >= 1; x++) {  // the one on the left
+    const int y = y0 + panel_tab_dip(x);
+    fill(x, y - 1, 1, th, ink, false);
+  }
+  for (int k = 0; k < K; k++) {
+    if (k / D + 1 >= n || k % D >= D - 2) continue;  // (K = 9 D: the last 2 steps of each, a gap)
+    if (k < L1) {  // the top line
+      const int x = gx1 + k, y = y0 + panel_tab_dip(x), step = panel_tab_dip(x - 1) != panel_tab_dip(x);
+      fill(x, y - 1, 1, th + step, ink, false);
+    } else if (k < L1 + arm) {  // the arm
+      const int i = k - L1;
+      fill(xd - arm + i - 1, y0 + i, th, 1, ink, false);
+    } else {  // the divider
+      fill(xd - 1, y0 + arm + (k - L1 - arm), th, 1, ink, false);
+    }
+  }
+}
 static void draw_rules(void) {
   const GColor c = s_col[COL_RULES];
   const int y0 = ROW3_LINE_Y, yb = LCD_Y + LCD_H - 1, xd = ROW3_DIV_X;
@@ -1558,21 +1627,16 @@ static void draw_rules(void) {
     // bottom-left while the LCD's own corner brackets are there (the matching window edge), 2 px
     // below them
     const int outer_bottom = s_settings.edge_style == EDGE_MATCH ? 0 : CORNER_BL;
-    draw_brackets(2, xd - 3, y0 + 1, yb - 1, CORNER_TL | CORNER_TR | CORNER_BR | outer_bottom, 10, 2, c);
+    // (Its top corners left out: the battery's charge dashes run along the top in their place.)
+    draw_brackets(2, xd - 3, y0 + 1, yb - 1, CORNER_BR | outer_bottom, 10, 2, c);
     return;
   }
-  // The HUD chamfer's path: a short tip bent down at the left end, the line along the top of the
-  // box, a 45-degree arm down into the divider, and the divider. HUD chamfer draws it 2 px thick;
+  // The HUD chamfer's path: the line along the top of the box (from the screen's left edge), a 45-degree arm down into the divider, and the divider. HUD chamfer draws it 2 px thick;
   // Segmented in 6 px dashes; Ruler ticks as a hairline with ticks (into the box from the line,
   // a longer one every 32 px, and beside the divider every 8).
   const int arm = 12, style = s_settings.line_style;
   int k = 0;  // the steps along the path, for the dashes
-  const int yt = y0 + panel_tab_dip(7);  // (lower with a panel's tab)
-  for (int i = 4; i >= 0; i--, k++) {  // the tip, up to the line
-    if (style == LINES_RULER) fill(6 - i, yt + i, 1, 1, c, false);
-    else if (style != LINES_SEGMENTED || k % 9 < 6) fill(6 - i, yt + i, 2, 1, c, false);
-  }
-  for (int x = 7; x < xd - arm; x++, k++) {  // the line (stepping down around a panel's tab)
+  for (int x = 0; x < xd - arm; x++, k++) {  // the line (stepping down around a panel's tab)
     const int y = y0 + panel_tab_dip(x), step = panel_tab_dip(x - 1) != panel_tab_dip(x);
     if (style == LINES_RULER) {
       fill(x, y, 1, 1 + step, c, false);
@@ -1859,7 +1923,7 @@ static void draw_weather_panel(void) {
   for (int y = ROW3_LINE_Y; y < PBL_DISPLAY_HEIGHT; y++) {  // (down through the bar)
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
     const int i = y - ROW3_LINE_Y;
-    const int it = i - panel_tab_dip(7), x0 = it <= 4 ? 7 - it : LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
+    const int x0 = LCD_X, x1 = i < 12 ? ROW3_DIV_X - 12 + i : ROW3_DIV_X;
     for (int x = x0 > 0 ? x0 : 0; x < x1; x++) {
       if (i < panel_tab_dip(x)) continue;  // above the line (lower in the tab)
       row.data[x] = s_settings.bottom_dots && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY ? dot.argb : c.argb;
@@ -1885,13 +1949,11 @@ static void panel_px(int x, int y, GColor c) {
   if (v == bar_bg().argb || v == dot_color_on(bar_bg()).argb) row.data[x] = c.argb;
 }
 // With the panel part of the bottom bar, a bevel: a highlight (a level lighter) just inside its lit
-// edges (the tip, the top line and the arm), and a shade (a level darker) just inside the divider.
+// edges (the top line and the arm), and a shade (a level darker) just inside the divider.
 static void draw_panel_bevel(void) {
   const GColor cc = bar_bg(), hl = shift_level(cc, 1), sh = shift_level(cc, -1);
   const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12;
-  const int yt = y0 + panel_tab_dip(7);
-  for (int i = 2; i <= 4; i++) panel_px(8 - i, yt + i, hl);
-  for (int x = 7; x < xd - arm; x++) {
+  for (int x = 0; x < xd - arm; x++) {
     const int d = panel_tab_dip(x) > panel_tab_dip(x - 1) ? panel_tab_dip(x) : panel_tab_dip(x - 1);
     panel_px(x, y0 + d + 2, hl);
   }
@@ -2002,9 +2064,10 @@ static void draw_lcd(void) {
   const GColor lcd = s_lcd, text = s_col[COL_TOP_RIGHT], rules = s_col[COL_RULES];
   s_text_bg = s_lcd = bar_bg();
   s_col[COL_TOP_RIGHT] = bar_ink();
-  // (the dividers: with custom colours their own colour, unless it wouldn't show on the bar; else
-  // a third of the way from the bar's colour to the numbers')
-  s_col[COL_RULES] = s_colors.enabled && !s_night && rules.argb != bar_bg().argb ? rules : mix_color(bar_ink(), bar_bg(), 1);
+  // (the dividers between them: with custom colours their own (Divider lines, in the old COL_SIG's
+  // slot), unless it wouldn't show on the bar; else a third of the way from the bar's colour to the numbers')
+  const GColor dv = s_col[COL_SIG];
+  s_col[COL_RULES] = s_colors.enabled && !s_night && dv.argb != bar_bg().argb ? dv : mix_color(bar_ink(), bar_bg(), 1);
   s_solid_digits = true;
   draw_temperature_range();
   s_solid_digits = false;
@@ -2012,6 +2075,7 @@ static void draw_lcd(void) {
   s_col[COL_TOP_RIGHT] = text;
   s_col[COL_RULES] = rules;
   s_text_bg = (GColor){ .argb = 0 };
+  draw_charge_border();  // (after the low / high / feels-like: it keeps clear of their ink)
   {  // (and where the temperature's ink ends at the bottom: the steps scale's top keeps 4 px under it)
     static uint32_t a[SIG_MAX], b[SIG_MAX];
     const int x0 = top_temp_start() - 3, h = BOX_TOP + WX_H + 26;  // (the icon ends 4 px or more before it)
@@ -2081,38 +2145,34 @@ static const char *const BT_ICON[] = { "...##....", "...###...", "...####..", "#
                                     "...##....", "..####...", ".######..", "##.##.##.", "...####..", "...###...",
                                     "...##...." };
 static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
+static const char *const HEART[] = {
+  "..###...###..", ".#####.#####.", "#############", "#############", "#############",
+  ".###########.", "..#########..", "...#######...", "....#####....", ".....###.....", "......#......",
+};
 static void draw_status_row(GContext *ctx) {
-  static const char *const HEART[] = {
-    "..###...###..", ".#####.#####.", "#############", "#############", "#############",
-    ".###########.", "..#########..", "...#######...", "....#####....", ".....###.....", "......#......",
-  };
   static const char *const FEET[] = { ".###.......", "#####......", "#####......", "#####..###.", ".###..#####",
                                       "......#####", ".###..#####", ".###...###.", "...........", ".......###.",
                                       ".......###." };
   enum { FEET_W = 11, FEET_GAP = 3 };
   // Each item in its own colour, or where that's the LCD's, the steps' and weekday's.
-  GColor heart = s_col[COL_BADGE], rate = s_col[COL_HEART], bt_c = s_col[COL_BT];
-  if (heart.argb == s_lcd.argb) heart = s_col[COL_WEEKDAY];
-  if (rate.argb == s_lcd.argb) rate = s_col[COL_WEEKDAY];
+  GColor bt_c = s_col[COL_BT];
   if (bt_c.argb == s_lcd.argb) bt_c = s_col[COL_WEEKDAY];
-  // On the left, the heart and the latest heart rate.
-  char hr_text[12];
-  if (s_hr > 0) snprintf(hr_text, sizeof(hr_text), "%d", s_hr);
-  else snprintf(hr_text, sizeof(hr_text), "--");
-  draw_icon(ctx, STATUS_HEART_X, STATUS_MID - (int)ARRAY_LENGTH(HEART) / 2, HEART, ARRAY_LENGTH(HEART), heart);
-  if ((s_fb = graphics_capture_frame_buffer(ctx))) {
-    bezel_draw_text_on(BG_NORMAL, hr_text, STATUS_HR_X, STATUS_MID - BEZEL_CAP[BG_NORMAL] / 2, rate, s_lcd, DENSITY_FULL);
-    graphics_release_frame_buffer(ctx, s_fb);
-    s_fb = NULL;
-  }
-  // While rain is possible in the next hour, the chance of rain 8 px after the heart rate.
-  draw_rain_pill(ctx, STATUS_HR_X + bezel_ink_width(BG_NORMAL, hr_text) + 8);
-  // Then the step count, 8 px after the rain (or the heart rate), ending at least 8 px before the
-  // time's steady right edge: in full if it fits (the heart rate's size, else the rain's), else
-  // short (5.2K, 12K); last, short without its feet; with no room at all, no count.
+  // (The heart rate is in the bottom bar's right box: draw_heart_rate.)
+  // On the left, while rain is possible in the next hour, the chance of rain.
+  draw_rain_pill(ctx, STATUS_LEFT);
+  // Then the step count, 8 px after the rain, ending at least 8 px before Bluetooth (off), the P or
+  // the time's steady right edge: in full if it fits (the rain's size if not), else short (5.2K, 12K);
+  // last, short without its feet; with no room at all, no count.
   const int st_right = s_time_right >= 0 ? s_time_right + 1 : TIME_RIGHT;  // (exclusive)
-  const int s_left = rain_shown() ? s_rain_right + 8 : STATUS_HR_X + bezel_ink_width(BG_NORMAL, hr_text) + 8;
-  const int right = st_right - 8;
+  const int s_left = rain_shown() ? s_rain_right + 8 : STATUS_LEFT;
+  // In 12-hour time after noon, a P pill right-aligned with the time.
+  const int pcap = BEZEL_CAP[BG_SMALL], ph = pcap + 6, pw = bezel_text_width(BG_SMALL, "P") + 8;
+  const bool p_row = !is_24h() && s_now.tm_hour >= 12;
+  // Bluetooth, only while the phone is not connected (struck through): its ink's right 8 px before the
+  // P (or on the time's right edge). (Its strike reaches 11 px right of bt_x, its ink 2 px left.)
+  const bool bt_row = !s_connected;
+  const int bt_x = (p_row ? st_right - pw - 8 : st_right) - 1 - 11;
+  const int right = bt_row ? bt_x - 2 - 8 : (p_row ? st_right - pw : st_right) - 8;
   char full[12], stext[12];
   snprintf(full, sizeof(full), "%d", s_steps < 0 ? 0 : s_steps);
   steps_text(stext, sizeof(stext));
@@ -2135,16 +2195,24 @@ static void draw_status_row(GContext *ctx) {
       s_fb = NULL;
     }
   }
+  if (p_row && (s_fb = graphics_capture_frame_buffer(ctx))) {
+    GColor pm = s_col[COL_PM];
+    if (pm.argb == s_lcd.argb) pm = s_col[COL_WEEKDAY];
+    const int x = st_right - pw, y = STATUS_MID - ph / 2;
+    for (int yy = y; yy < y + ph; yy++) {
+      GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
+      for (int xx = x; xx < x + pw; xx++) if (in_round_rect(xx, yy, x, y, pw, ph, 3)) row.data[xx] = pm.argb;
+    }
+    bezel_draw_text_on(BG_SMALL, "P", x + 4, y + 3, s_lcd, pm, DENSITY_FULL);
+    graphics_release_frame_buffer(ctx, s_fb);
+    s_fb = NULL;
+  }
   // Bluetooth, only while the phone is not connected (struck through), on a row of its own under the
   // status row: its ink's right on the time's right edge, centred between the status row's bottom
   // (a pill's, as the rain's) and the time's top.
-  if (!s_connected) {
-    const int cap = BEZEL_CAP[BG_SMALL], status_bottom = STATUS_MID - (cap + 6) / 2 + cap + 5;
-    const int time_top = s_time_top >= 0 ? s_time_top : TIME_Y;
-    const int n = (int)ARRAY_LENGTH(BT_ICON), bt_x = st_right - 2 - 10;  // (its strike reaches 10 px right of bt_x)
-    const int top = status_bottom + 1 + (time_top - status_bottom - 1 - n) / 2;
+  if (bt_row) {
+    const int n = (int)ARRAY_LENGTH(BT_ICON), top = STATUS_MID - n / 2;
     draw_icon(ctx, bt_x, top, BT_ICON, n, bt_c);
-    // The strike: a 2 px diagonal from top left to bottom right, with a 1 px gap around it.
     for (int i = 0; i < n; i++) {
       graphics_context_set_fill_color(ctx, s_lcd);
       graphics_fill_rect(ctx, GRect(bt_x - 3 + i, top + i, 4, 1), 0, GCornerNone);
@@ -2179,9 +2247,7 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
-#define BATTERY_GAP 6  // the battery's least distance from the divider (and the screen's edge)
-#define BATTERY_PCT_GAP 3  // between the % and the digits under it
-#define BATTERY_P_GAP 4  // (no bottom bar) between the P pill and the battery digits under it
+#define HR_GAP 6  // the heart rate's least distance from the divider
 
 // A font glyph's inked columns, from its bitmap's left: [*l, *r], or false if blank.
 static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
@@ -2197,9 +2263,9 @@ static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
   return *r >= 0;
 }
 
-// The battery's digits at a size (a font group, or the 7-segment digits' width). With `tight`
+// The heart rate's digits at a size (a font group, or the 7-segment digits' width). With `tight`
 // (fonts), each glyph's ink 2 px after the last one's, instead of by their advances.
-static void draw_battery_digits(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base,
+static void draw_hr_digits(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base,
                                 GColor ink) {
   if (!font) {
     s_solid_digits = true;
@@ -2221,53 +2287,52 @@ static void draw_battery_digits(const char *text, bool font, FontGroup g, int w,
 
 // A try-out on the LCD's background in the saved rectangle: the ink's box, wiped again after.
 typedef struct { int l, t, r, b; bool any; } InkBox;
-static InkBox try_battery(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base, int y0,
+static InkBox try_hr_digits(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base, int y0,
                           GColor ink) {
   InkBox k;
   save_rect(y0, false);
-  draw_battery_digits(text, font, g, w, tight, x, base, ink);
+  draw_hr_digits(text, font, g, w, tight, x, base, ink);
   k.any = saved_ink(y0, &k.l, &k.t, &k.r, &k.b);
   save_rect(y0, true);
   return k;
 }
 
-// The battery's %'s ink left (or with FULL, its left) and its digits' ink top, as last drawn: the
-// corner indicators go left of the % and over the digits.
-static int s_pct_left = -1, s_batt_top = -1;
-static void draw_battery(GContext *ctx) {
-  // Right of the low / high / feels-like, under the time: the watch's battery level in big digits
-  // like theirs, with a small % over them. Placed by their ink, as drawn (tried out, measured and
-  // wiped, then drawn in place): the digits' bottom on the low / high / feels-like digits' bottom
-  // row; the digits' and the %'s right edges on the time's; and at least BATTERY_GAP px clear of
-  // the divider. The largest size that fits that way (in a font, also with its glyphs set closer,
-  // by their ink); if none does (100% in a wide font), the largest that fits further right, still
-  // BATTERY_GAP px clear of the screen's edge; failing that, the smallest, set closer, centred in the space.
-  const GColor ink = s_col[COL_DATE];
+// Right of the low / high / feels-like, under the time: the latest heart rate in big digits like
+// theirs, with the heart 4 px over them on the right edge (no reading: --). Placed by their ink, as
+// drawn (tried out, measured and wiped, then drawn in place): the digits' bottom on the low / high /
+// feels-like digits' bottom row, at least HR_GAP px clear of the divider. The largest size that
+// fits (in a font, also with its glyphs set closer, by their ink); failing that, the smallest, set
+// closer. Centred (by their solid ink) in the room three digits fill, or with three digits on the
+// right edge.
+static void draw_heart_rate(GContext *ctx) {
+  GColor ink = s_col[COL_HEART], hc = s_col[COL_BADGE];
+  if (ink.argb == s_lcd.argb) ink = s_col[COL_WEEKDAY];
+  if (hc.argb == s_lcd.argb) hc = s_col[COL_WEEKDAY];
   char text[6];
-  snprintf(text, sizeof(text), "%d", s_battery.charge_percent);
-  const bool font = font_active();
+  if (s_hr > 0) snprintf(text, sizeof(text), "%d", s_hr);
+  else snprintf(text, sizeof(text), "00");  // (placed as 00; drawn as --)
+  const char *const drawn = s_hr > 0 ? text : "--";
+  bool font = font_active();
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  // (With no bottom bar, the right edge is the steps scale's, the status row's and the screen's
-  // margin: on it instead of the time's.)
-  const int right = STEPS_COL_RIGHT;
   const int bottom = s_range_ink_bottom > 0 ? s_range_ink_bottom : row3_base(RANGE_DIGIT_H) - 1;
-  const int min_left = ROW3_DIV_X + 2 + BATTERY_GAP;
-  const int max_right = STEPS_COL_RIGHT;
+  const int min_left = ROW3_DIV_X + 2 + HR_GAP, max_right = STEPS_COL_RIGHT;
   const int y0 = ROW3_LINE_Y;  // the saved rows: the panel's
   const int px = SAVE_X + 2, pbase = y0 + 54;  // where it's tried out (on screen in the panel's rows)
   // The sizes, largest first: the font groups with digits, or the 7-segment widths.
+  // (Too wide in a font even at its smallest -- three digits in a wide one -- the 7-segment digits instead;
+  // failing those too, the smallest of them.)
   static const FontGroup GROUPS[] = { FG_RANGE, FG_DATE, FG_WEEKDAY };
-  const int sizes = font ? (int)ARRAY_LENGTH(GROUPS) : RANGE_DIGIT_W - 7 + 1;
   int size = -1;
   bool tight = false;
   InkBox k = { 0 };
   for (int pass = 0; pass < 3 && size < 0; pass++) {
-    const int room = pass == 0 ? right - min_left : max_right - min_left;
+    if (pass > 0) font = false;
+    const int sizes = font ? (int)ARRAY_LENGTH(GROUPS) : RANGE_DIGIT_W - 7 + 1;
     for (int i = pass == 2 ? sizes - 1 : 0; i < sizes && size < 0; i++) {
       for (int t = 0; t <= (font ? 1 : 0); t++) {
-        k = try_battery(text, font, GROUPS[font ? i : 0], RANGE_DIGIT_W - (font ? 0 : i), t, px, pbase, y0, ink);
+        k = try_hr_digits(text, font, GROUPS[font ? i : 0], RANGE_DIGIT_W - (font ? 0 : i), t, px, pbase, y0, ink);
         if (!k.any) break;
-        if (k.r - k.l <= room || (pass == 2 && t == (font ? 1 : 0))) { size = i, tight = t; break; }
+        if (k.r - k.l <= max_right - min_left || pass == 2) { size = i, tight = t; break; }
       }
     }
   }
@@ -2277,26 +2342,15 @@ static void draw_battery(GContext *ctx) {
     return;
   }
   const int w = RANGE_DIGIT_W - (font ? 0 : size);
-  // Too wide even so (100 in a wide font): FULL, in the font's small capitals, instead (no %).
-  FontGroup g = GROUPS[font ? size : 0];
-  bool full = false;
-  if (font && k.r - k.l > max_right - min_left) {
-    const InkBox kf = try_battery("FULL", font, FG_LABEL, 0, false, px, pbase, y0, ink);
-    if (kf.any && kf.r - kf.l <= max_right - min_left) k = kf, g = FG_LABEL, tight = false, full = true;
-  }
-  // Right-aligned with the time, or as little further right as it needs. (With no bottom bar: centred
-  // in the room 100 fills, between the divider's clearance and the right edge, unless it's 100.)
+  const FontGroup g = GROUPS[font ? size : 0];
   const int kw = k.r - k.l;
-  const bool centred = !full && s_battery.charge_percent < 100 && kw <= max_right - min_left;
-  const int x_right = centred ? min_left + (max_right - min_left - kw + 1) / 2 + kw
-      : right - kw >= min_left ? right : min_left + kw;
+  const bool centred = (s_hr <= 0 || s_hr < 100) && kw <= max_right - min_left;
+  const int x_right = centred ? min_left + (max_right - min_left - kw + 1) / 2 + kw : max_right;
   // (Tried again where it goes: dotted digits' dots fall on a grid, so their ink can move a pixel.)
   int fx = px + x_right - k.r, fbase = pbase + bottom - k.b;
-  const char *const shown = full ? "FULL" : text;
-  // (Until it lands: a dotted digit's dots can jump a pixel with each move.)
   k.t += bottom - k.b;
-  for (int tries = 0; tries < 4; tries++) {
-    const InkBox k2 = try_battery(shown, font, g, w, tight, fx, fbase, y0, ink);
+  for (int tries = 0; tries < 8; tries++) {
+    const InkBox k2 = try_hr_digits(text, font, g, w, tight, fx, fbase, y0, ink);
     if (!k2.any || (k2.r == x_right && k2.b == bottom)) {
       if (k2.any) k = k2;
       break;
@@ -2307,65 +2361,37 @@ static void draw_battery(GContext *ctx) {
                     fbase += bottom - k2.b - (bottom - k2.b > 0 ? 1 : bottom - k2.b < 0 ? -1 : 0);
     k = k2, k.t += bottom - k2.b;
   }
-  int pct_right = k.r;  // (the %'s right edge: the digits')
+  // (Dotted digits' dots fall on a grid and may not land on the edge exactly: never past it.)
+  {
+    const InkBox k4 = try_hr_digits(text, font, g, w, tight, fx, fbase, y0, ink);  // (where it ended up)
+    if (k4.any) k.l = k4.l, k.r = k4.r;
+  }
+  for (int step = 0; step < 3 && k.any && k.r > x_right; step++) {
+    const InkBox k3 = try_hr_digits(text, font, g, w, tight, fx - 1, fbase, y0, ink);
+    if (!k3.any) break;
+    fx -= 1, k.r = k3.r, k.l = k3.l;
+  }
   if (centred) {
     // Centred by its solid ink as it lands (not unlit segments or a font's faint edges): moved until
     // the room left of it and right of it differ by a pixel at most.
     for (int tries = 0; tries < 3; tries++) {
       int l, t, r, b;
       save_rect(y0, false);
-      draw_battery_digits(shown, font, g, w, tight, fx, fbase, ink);
+      draw_hr_digits(drawn, font, g, w, tight, fx, fbase, ink);
       const bool any = saved_ink_of(y0, &ink, &l, &t, &r, &b);
       save_rect(y0, true);
       if (!any) break;
-      pct_right = r;
       const int dx = (min_left + max_right - l - r) / 2;
       if (!dx) break;
       fx += dx;
     }
   }
-  draw_battery_digits(shown, font, g, w, tight, fx, fbase, ink);
-  if (full) {
-    s_pct_left = -1, s_batt_top = k.t;  // (no %: P on the right edge)
-    graphics_release_frame_buffer(ctx, s_fb);
-    s_fb = NULL;
-    return;
-  }
-  // The %: tried out the same way, then right-aligned with the digits, BATTERY_PCT_GAP px over them
-  // (with no bottom bar: on the right edge, centred on the P pill's rows).
-  save_rect(y0, false);
-  bezel_draw_text_on(BG_SMALL, "%", px, y0 + 2, ink, s_lcd, DENSITY_FULL);
-  int pl, pt, pr, pb;
-  const bool any = saved_ink_of(y0, &ink, &pl, &pt, &pr, &pb);  // (by its solid ink)
-  save_rect(y0, true);
-  // (With no bottom bar, on the right edge -- the temperature's and the steps scale's -- whatever
-  // the digits' width, with the P pill 4 px left of it.)
-  pct_right = STEPS_COL_RIGHT;
-  s_pct_left = any ? pct_right - pr + pl : -1, s_batt_top = k.t;
-  // (With no bottom bar, the % is centred on the P pill's rows: the pill BATTERY_P_GAP px over the
-  // digits, 17 px tall. It stays there in the morning and in 24-hour time.)
-  const int pct_bottom = any ? k.t - BATTERY_P_GAP - 1 - (BEZEL_CAP[BG_SMALL] + 6 - (pb - pt + 1)) / 2
-      : k.t - BATTERY_PCT_GAP - 1;
-  if (any) bezel_draw_text_on(BG_SMALL, "%", px + pct_right - pr, y0 + 2 + pct_bottom - pb, ink, s_lcd, DENSITY_FULL);
-  graphics_release_frame_buffer(ctx, s_fb);
-  s_fb = NULL;
-}
-
-// With no bottom bar: PM, as a P pill, between the time and the battery: BATTERY_P_GAP px over the
-// digits, 4 px left of the % (centred on it; with FULL, no %: on the right edge).
-static void draw_corner_indicators(GContext *ctx) {
-  if (s_batt_top < 0 || is_24h() || s_now.tm_hour < 12) return;
-  const int cap = BEZEL_CAP[BG_SMALL], h = cap + 6, w = bezel_text_width(BG_SMALL, "P") + 8;
-  const int right = s_pct_left >= 0 ? s_pct_left - 5 : STEPS_COL_RIGHT;  // (inclusive: 4 px clear of the %)
-  const int x = right - w + 1, y = s_batt_top - BATTERY_P_GAP - h;
-  GColor pm = s_col[COL_PM];
-  if (pm.argb == s_lcd.argb) pm = s_col[COL_WEEKDAY];
-  if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
-  for (int yy = y; yy < y + h; yy++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
-    for (int xx = x; xx < x + w; xx++) if (in_round_rect(xx, yy, x, y, w, h, 3)) row.data[xx] = pm.argb;
-  }
-  bezel_draw_text_on(BG_SMALL, "P", x + 4, y + 3, s_lcd, pm, DENSITY_FULL);
+  draw_hr_digits(drawn, font, g, w, tight, fx, fbase, ink);
+  // The heart: on the right edge, 4 px over the digits.
+  const int n = (int)ARRAY_LENGTH(HEART), hw = (int)strlen(HEART[0]);
+  const int hx = STEPS_COL_RIGHT - hw + 1, hy = k.t - 4 - n;
+  for (int r = 0; r < n; r++)
+    for (int c = 0; c < hw; c++) if (HEART[r][c] == '#') fill(hx + c, hy + r, 1, 1, hc, false);
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 }
@@ -2402,8 +2428,7 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   // Text goes through the regular text API, so it comes after the framebuffer
   // is released.
   draw_status_row(ctx);
-  draw_battery(ctx);
-  draw_corner_indicators(ctx);
+  draw_heart_rate(ctx);
 }
 
 // ---------------------------------------------------------------------------

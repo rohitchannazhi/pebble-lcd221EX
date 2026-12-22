@@ -161,7 +161,7 @@ module.exports = [
       },
       {
         "type": "select", "messageKey": "DigitStyle", "label": "Digit style", "defaultValue": "segment",
-        "description": "Every number on the LCD (not the heart rate, rain and steps row), with faint unlit segments or dots. Hollow segments and the Modern styles show the weekday in 14-segment letters; the Dot matrix styles and Dotted segments in dots.",
+        "description": "Every number on the LCD (not the rain and steps row), with faint unlit segments or dots. Hollow segments and the Modern styles show the weekday in 14-segment letters; the Dot matrix styles and Dotted segments in dots.",
         "options": [
           { "label": "7-segment", "value": "segment" },
           { "label": "Classic Bold", "value": "classicbold" },
@@ -181,7 +181,7 @@ module.exports = [
         ]
       },
       {
-        "type": "select", "messageKey": "LineStyle", "label": "Divider lines", "defaultValue": "hud",
+        "type": "select", "messageKey": "LineStyle", "label": "Bottom bar border", "defaultValue": "hud",
         "options": [
           { "label": "HUD chamfer", "value": "hud" },
           { "label": "Segmented", "value": "segmented" },
@@ -193,7 +193,7 @@ module.exports = [
         "type": "select", "messageKey": "EdgeStyle", "label": "Window edge", "defaultValue": "match",
         "description": "The lines above and below the display. With Use custom colors on, they take the LCD window edge colour.",
         "options": [
-          { "label": "Match the dividers", "value": "match" },
+          { "label": "Match the bottom bar border", "value": "match" },
           { "label": "Center tab", "value": "tab" },
           { "label": "Notched", "value": "notched" }
         ]
@@ -266,8 +266,10 @@ module.exports = [
       colorItem("ColMinutes", "Minute digits", "000000"),
       colorHeading("Bottom row"),
       colorItem("ColTopRight", "Low / high / feels-like, arrows and FL", "000000"),
-      colorItem("ColDate", "Battery", "000000"),
-      colorItem("ColRules", "Divider lines", "000000"),
+      colorItem("ColRules", "Bottom bar border", "000000"),
+      colorItem("ColSig", "Divider lines", "000000"),
+      colorItem("ColChg", "Battery plate and charge", "000000"),
+      colorItem("ColDate", "Battery text", "ffffff"),
       colorItem("ColRight", "Temperature", "000000")
     ]
   },

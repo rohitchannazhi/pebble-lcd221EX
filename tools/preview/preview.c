@@ -390,3 +390,5 @@ __attribute__((export_name("preview_draw"))) void preview_draw(void) {
   memset(FB, 0, sizeof(FB));
   canvas_update(NULL, NULL);
 }
+__attribute__((export_name("preview_hr"))) void preview_hr(int v) { s_hr = v; }
+__attribute__((export_name("preview_bt"))) void preview_bt(int v) { s_connected = v; }
