@@ -81,27 +81,6 @@ module.exports = [
   {
     "type": "section",
     "items": [
-      { "type": "heading", "defaultValue": "Steps" },
-      {
-        "type": "select", "messageKey": "StepsGoal", "label": "Daily step goal", "defaultValue": "10000",
-        "description": "The top of the steps scale beside the time: a block every tenth.",
-        "options": [
-          { "label": "5,000", "value": "5000" },
-          { "label": "6,000", "value": "6000" },
-          { "label": "7,500", "value": "7500" },
-          { "label": "8,000", "value": "8000" },
-          { "label": "10,000", "value": "10000" },
-          { "label": "12,000", "value": "12000" },
-          { "label": "12,500", "value": "12500" },
-          { "label": "15,000", "value": "15000" },
-          { "label": "20,000", "value": "20000" }
-        ]
-      }
-    ]
-  },
-  {
-    "type": "section",
-    "items": [
       { "type": "heading", "defaultValue": "Bottom bar" },
       {
         "type": "select", "messageKey": "CaseColor", "label": "Color", "defaultValue": "black",
@@ -149,35 +128,24 @@ module.exports = [
           { "label": "7-segment", "value": "segment" },
           { "label": "Classic Bold", "value": "classicbold" },
           { "label": "Hollow segments", "value": "hollow" },
-          { "label": "Modern Light", "value": "light" },
           { "label": "Modern Bold", "value": "bold" },
-          { "label": "Angular (based on Iceberg)", "value": "iceberg" },
           { "label": "Bebas Neue", "value": "bebas" },
           { "label": "Teko", "value": "teko" },
-          { "label": "Tactical (based on Quantico)", "value": "quantico" },
-          { "label": "Orbital (based on Orbitron)", "value": "orbitron" },
-          { "label": "Squared (based on Squada One)", "value": "squada" }
         ]
       },
       {
         "type": "select", "messageKey": "DigitStyle", "label": "Digit style", "defaultValue": "segment",
-        "description": "Every number on the LCD (not the rain and steps row), with faint unlit segments or dots. Hollow segments and the Modern styles show the weekday in 14-segment letters; the Dot matrix styles and Dotted segments in dots.",
+        "description": "Every number on the LCD (not the rain and steps row), with faint unlit segments or dots. Hollow segments and Modern Bold show the weekday in 14-segment letters; the dotted styles and Blocky in dots. The two dotted styles differ in the smaller numbers: dotted segments, or 5x7 dot-matrix digits.",
         "options": [
           { "label": "7-segment", "value": "segment" },
           { "label": "Classic Bold", "value": "classicbold" },
           { "label": "Dotted segments", "value": "dotted" },
+          { "label": "Dotted segments, matrix numbers", "value": "matrixdot" },
           { "label": "Hollow segments", "value": "hollow" },
-          { "label": "Modern Light", "value": "light" },
           { "label": "Modern Bold", "value": "bold" },
-          { "label": "Dot matrix", "value": "matrix" },
-          { "label": "Dot matrix, dotted clock", "value": "matrixdot" },
           { "label": "Blocky dot matrix", "value": "blocky" },
-          { "label": "Angular (based on Iceberg)", "value": "iceberg" },
           { "label": "Bebas Neue", "value": "bebas" },
           { "label": "Teko", "value": "teko" },
-          { "label": "Tactical (based on Quantico)", "value": "quantico" },
-          { "label": "Orbital (based on Orbitron)", "value": "orbitron" },
-          { "label": "Squared (based on Squada One)", "value": "squada" }
         ]
       },
       {

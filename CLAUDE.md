@@ -18,23 +18,25 @@ Every element must line up with its neighbours, every time, without being asked:
 ### Layout (the only one: the low / high / feels-like in the bottom bar, a status row under the weekday)
 
 - Left edge: weekday, the status row's first item and the time's first digit box all start at x 4.
-- Right edge (x 197): the temperature's degree mark, the steps scale, the heart and the heart rate
-  (three digits; one or two are centred by their solid ink, within 1 px, in x 163 to 197).
-- The time's right edge: the P pill (status row, 12-hour time after noon) ends on it.
+- Right edge (x 197): the temperature's degree mark, the heart and the heart rate (three digits; one
+  or two are centred by their solid ink, within 1 px, in x 163 to 197).
+- The time spans x 4 to 195 (4 px from each edge of the screen; its digit boxes 38 x 80, a font's
+  digits 76 px tall), centred between the status row's pills and the bottom bar (8 px above, 7 to 8
+  below in the segment styles). The P pill (status row, 12-hour time after noon) ends on the
+  time's measured right edge.
 - Top row: the weekday, day, temperature digits and degree mark share one ink top (the temperature
   is moved to the weekday's measured top).
-- The steps scale runs from level with the status row's digits' top to level with the time's bottom
-  row (at least 4 px under the temperature): ten blocks (a tenth of the goal each), 3 px apart and
-  3 px inside the brackets.
 - Status row gaps are 8 px of visible ink (bezel_ink_width; the rain pill's padding counts only when
   the pill shows): rain, steps (feet icon + count), Bluetooth off (struck through), P. The count is
   the full number at the status row's size, else at the rain's, else the short form; last, the short
   form without the icon.
 - The bottom bar's border runs from the screen's left edge along the top of the low / high /
   feels-like, down a 45-degree arm and the divider to the screen's bottom. The battery is part of it:
-  its % on a plate (fixed width, sized for 100%) set into the line, centred on it unless that comes
-  within 4 px of the time or 5 px of the low / high / feels-like; and ten dashes of one pitch along
-  the path (one left of the plate, 4 px either side of the plate, nine after it, 2 px gaps), a
+  its % (the status row's size) on a rectangular plate (2 px over and under the label, 4 px beside it;
+  fixed width, sized for 100%) set into the line, centred on it unless that comes within 4 px of the
+  time's ink (faint edges included) or 5 px of the low / high / feels-like; and ten dashes of one pitch along
+  the path (one left of the plate, 4 px either side of the plate, nine after it, 2 px gaps; the
+  remainder of the path widens the plate's side padding), a
   charged dash being the border 4 px thick (1 px either side of it).
 - The heart rate stands on the low / high / feels-like digits' bottom row, the heart 4 px over it.
 
@@ -42,15 +44,16 @@ Every element must line up with its neighbours, every time, without being asked:
 
 Every item lines up on BOTH axes with whatever shares its row or column: tops, bottoms, left and right
 edges, by measured ink. Check every row and column on the face, not only the one being changed:
-top row tops (`top-row.js`), icon gaps (`icon-gaps.js`), right column (`right-column.js`), status
+top row tops (`top-row.js`), icon gaps (`icon-gaps.js`), clock room (`clock-room.js`), status
 row gaps (`status-row.js`), battery plate (`battery-plate.js`), charge dashes (`charge-dashes.js`), heart
 rate (`heart-rate.js`), clock gaps (`clock-gaps.js`).
 
-Run the checks in `tools/check` (see its README) across all 15 digit styles (Blocky included), 12 and 24 hour,
+Run the checks in `tools/check` (see its README) across all 9 digit styles (Blocky included), 12 and 24 hour,
 several times (00:00, 01:47, 11:11, 20:08, 23:59) and extreme values. Fix anything they flag,
 then look at a zoomed render. Do not show the user a layout you haven't measured.
 
-Always include the standard themes in previews: the user's watch (bebas, 12h, silver, triangles,
+Render previews in the black theme below (the dotted dot-matrix clock on black, white bottom bar, blue
+border) by default, varying only what is being compared (e.g. the digit style). Also include the standard themes in previews: the user's watch (bebas, 12h, silver, triangles,
 tab edge, custom colors, ColMinutes 0xAA5555, ColBadge 0xFF0000, weather panel part of the bottom
 bar), the black case default, the black case inverted, and the dotted dot-matrix clock on black
 (DigitStyle matrixdot, CaseColor white for a white bottom bar, custom colors: ColLcd 0x000000,

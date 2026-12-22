@@ -14,7 +14,7 @@ const rng=(x,y)=>{const [R,G,B]=px(x,y);return R<60&&G>130&&G<200&&B>200};
 let cb=-1;for(let y=60;y<175;y++)for(let x=0;x<186;x++)if(clk(x,y))cb=Math.max(cb,y);
 let rt=999;for(let y=176;y<228;y++)for(let x=12;x<150;x++)if(rng(x,y))rt=Math.min(rt,y);
 // plate: rows where purple run in x 8..40 is >= 20 wide
-let pt=999,pb=-1;for(let y=150;y<200;y++){let n=0;for(let x=18;x<56;x++)if(pur(x,y))n++;if(n>=26){pt=Math.min(pt,y);pb=Math.max(pb,y);}}
+let pt=999,pb=-1;for(let y=150;y<200;y++){let n=0;for(let x=18;x<64;x++)if(pur(x,y))n++;if(n>=34){pt=Math.min(pt,y);pb=Math.max(pb,y);}}
 // line rows at x 100 (purple)
 let lt=999,lb=-1;for(let y=160;y<190;y++)if(pur(100,y)){lt=Math.min(lt,y);lb=Math.max(lb,y);}
 // line at x=20 (left, under plate) — use x 60 instead for left line row

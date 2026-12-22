@@ -47,8 +47,8 @@ enum { FORMAT_AUTO = 0, FORMAT_24H = 1, FORMAT_12H = 2 };
 enum { UNIT_AUTO = 0, UNIT_C = 1, UNIT_F = 2 };
 
 // Digit styles: the 7-segment digits, or a font for every text and number on the LCD.
-// Digit styles (the values are saved). All but the pre-rendered fonts (DIGITS_ICEBERG, DIGITS_BEBAS,
-// DIGITS_QUANTICO, DIGITS_TEKO, DIGITS_ORBITRON, DIGITS_SQUADA) are drawn by the code: 7-segment digits whose segments are solid, dotted or hollow, in the
+// Digit styles (the values are saved). All but the pre-rendered fonts (DIGITS_BEBAS, DIGITS_TEKO) are
+// drawn by the code: 7-segment digits whose segments are solid, dotted or hollow, in the
 // 7-Segment font's shapes or the Modern and Classic Bold ones (segments_dseg.h); or dot-matrix
 // digits like the weekday's letters (DIGITS_MATRIX_DOTTED: with the time in dotted segments).
 // See use_digits().
@@ -56,6 +56,16 @@ enum { DIGITS_SEGMENT = 0, DIGITS_DOTTED = 1, DIGITS_HOLLOW = 2, DIGITS_ICEBERG 
        DIGITS_MATRIX = 5, DIGITS_MATRIX_DOTTED = 6, DIGITS_MODERN_BOLD = 7, DIGITS_CLASSIC_BOLD = 8,
        DIGITS_BEBAS = 9, DIGITS_QUANTICO = 10, DIGITS_TEKO = 11, DIGITS_ORBITRON = 12, DIGITS_SQUADA = 13,
        DIGITS_BLOCKY = 14, DIGITS_COUNT };
+// (Retired styles, kept as values so saved settings read: Angular, Tactical, Orbital and Squared show as
+// Bebas Neue, Modern Light as Modern Bold, Dot matrix as Dot matrix with the dotted clock.)
+static uint8_t current_style(int st) {
+  switch (st) {
+    case DIGITS_ICEBERG: case DIGITS_QUANTICO: case DIGITS_ORBITRON: case DIGITS_SQUADA: return DIGITS_BEBAS;
+    case DIGITS_MODERN_LIGHT: return DIGITS_MODERN_BOLD;
+    case DIGITS_MATRIX: return DIGITS_MATRIX_DOTTED;
+    default: return st;
+  }
+}
 // Divider line styles.
 enum { LINES_SOLID = 0, LINES_SEGMENTED = 1, LINES_RULER = 2, LINES_BRACKETS = 3, LINES_HUD = 4, LINES_COUNT };
 
@@ -108,7 +118,7 @@ typedef struct {
   uint8_t night_mode;          // 1: the night colours from sunset to sunrise (see apply_theme)
   uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
-  uint16_t steps_goal;         // the steps scale's top (0 in older saves: STEPS_GOAL_DEFAULT)
+  uint16_t unused_steps_goal;  // (was the steps scale's top)
   uint8_t weather_panel;       // (unused: there was a choice of layouts)
   uint8_t bottom_dots;         // 1: the bottom bezel textured with 25% dots (see bezel_dot_color)
   uint8_t panel_grain;         // (unused: the weather panel as part of the bottom bar takes bottom_dots)
@@ -679,12 +689,8 @@ static void load_digit_font(void) {
   s_font_style = digit_style();
   uint32_t id;
   switch (s_font_style) {
-    case DIGITS_ICEBERG: id = RESOURCE_ID_FONT_ICEBERG; break;
     case DIGITS_BEBAS: id = RESOURCE_ID_FONT_BEBAS; break;
-    case DIGITS_QUANTICO: id = RESOURCE_ID_FONT_QUANTICO; break;
     case DIGITS_TEKO: id = RESOURCE_ID_FONT_TEKO; break;
-    case DIGITS_ORBITRON: id = RESOURCE_ID_FONT_ORBITRON; break;
-    case DIGITS_SQUADA: id = RESOURCE_ID_FONT_SQUADA; break;
     default: return;
   }
   s_font = load_font(id, FG_COUNT);
@@ -944,14 +950,14 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 // move down by the bar's height (BAR_GAIN), and the heart rate, the chance of rain, PM and
 // Bluetooth go in a status row on the LCD between the weekday's row and the time.
 #define BAR_GAIN (BEZEL_H + 2)
-#define TIME_Y (56 + BAR_GAIN - 4)  // (with Bluetooth off in the status row, nothing between it and the time: more room for the bar)
-#define TIME_W 35
-#define TIME_H 74
+#define TIME_Y (56 + BAR_GAIN - 11)  // (centred between the status row and the bottom bar)
+#define TIME_W 38
+#define TIME_H 80
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
 // The steps column, left of the time (with no bottom bar, the steps are right of it instead: the
 // time starts at the weekday's and the heart's left edge).
 #define STEPS_W 2
-#define TIME_RIGHT (STEPS_W + 140 + TIME_W)  // the time's right edge (its last digit box's)
+#define TIME_RIGHT (LCD_X + LCD_W - 4)  // the time's right edge (its last digit box's, exclusive): 4 px from the screen's edge, as on the left
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y (138 + BAR_GAIN)
@@ -1043,51 +1049,19 @@ static void steps_text(char *text, size_t n) {
 // The top-left corner: the day's step count on its side, reading up, as tall as the top row; the
 // weekday comes after it. Under it, down the left of the time, a narrow scale filling up towards
 // the day's goal (a tick every tenth, longer at half and at the goal).
-#define STEPS_GOAL_DEFAULT 10000
 static int weekday_x(void) { return 4; }
 
 static int s_temp_ink_bottom = -1, s_temp_ink_top = -1;  // the temperature's ink's bottom row as last drawn, or -1
 // The time's top and bottom rows, steady whatever the digits (the steps scale's brackets line up
 // with them): measured on digits drawn and wiped in its last place (see draw_lcd).
 static int s_time_top = -1, s_time_bottom = -1, s_time_right = -1;  // (s_time_right inclusive)
+static int s_time_ink_bottom = -1;  // the lowest row any digit's ink reaches, faint edges included (for clearances)
 static void time_rows(int *top, int *bottom) {
   *top = s_time_top >= 0 ? s_time_top : TIME_Y, *bottom = s_time_bottom >= 0 ? s_time_bottom : TIME_Y + TIME_H - 1;
 }
 static void save_rect(int y0, bool restore);
 static bool saved_ink(int y0, int *l, int *t, int *r, int *b);
 static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, int *b);
-static void draw_steps(void) {
-  const GColor ink = s_col[COL_WEEKDAY];
-  // A scale of ten blocks (a tenth of the goal each, lit from the bottom up) between square brackets
-  // (their ends turned in), at the right edge (which the temperature, the battery and its % share),
-  // from level with the status row's digits down to level with the time's bottom (time_rows).
-  // (The count is in the status row: draw_status_row.)
-  enum { BLOCKS = 10, BLOCK_GAP = 3 };
-  const int goal = s_settings.steps_goal ? s_settings.steps_goal : STEPS_GOAL_DEFAULT;
-  int top, bottom;
-  time_rows(&top, &bottom);
-  const int cap = BEZEL_CAP[BG_SMALL], x0 = STEPS_COL_RIGHT + 1 - cap, x1 = x0 + cap - 1;
-  // (its top level with the status row's digits' top, if that keeps 4 px under the temperature)
-  const int under_temp = (s_temp_ink_bottom > 0 ? s_temp_ink_bottom : BOX_TOP + WX_H - 1) + 5;
-  top = STATUS_MID - BEZEL_CAP[BG_NORMAL] / 2;
-  if (top < under_temp) top = under_temp;
-  fill(x0, top, cap, 2, ink, false);
-  fill(x0, top + 2, 2, 3, ink, false);
-  fill(x1 - 1, top + 2, 2, 3, ink, false);
-  fill(x0, bottom - 1, cap, 2, ink, false);
-  fill(x0, bottom - 4, 2, 3, ink, false);
-  fill(x1 - 1, bottom - 4, 2, 3, ink, false);
-  // The blocks fill the rows between the brackets (3 px from each), 3 px apart, as wide as the
-  // room between the brackets' ends (their heights differ by at most 1 px).
-  const int st = top + 5, sb = bottom - 4, span = sb - st;  // (rows st to sb - 1)
-  const int lit = s_steps <= 0 ? 0 : s_steps >= goal ? BLOCKS : s_steps * BLOCKS / goal;
-  for (int k = 0; k < BLOCKS; k++) {  // (k from the top; lit from the bottom)
-    const int ya = st + k * (span + BLOCK_GAP) / BLOCKS, yb = st + (k + 1) * (span + BLOCK_GAP) / BLOCKS - BLOCK_GAP;
-    const bool on = BLOCKS - 1 - k < lit;
-    fill(x0 + 2, ya, cap - 4, yb - ya, on ? ink : s_ghost, !on);
-  }
-}
-
 static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r);
 static void draw_time(void) {
   bool is24 = is_24h();
@@ -1098,8 +1072,8 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  const int X[4] = { STEPS_W + 2, STEPS_W + 42, STEPS_W + 98, TIME_RIGHT - TIME_W };
-  const int colon_x = STEPS_W + 85;
+  const int X[4] = { STEPS_W + 2, STEPS_W + 46, STEPS_W + 109, TIME_RIGHT - TIME_W };
+  const int colon_x = STEPS_W + 92;
   enum { FONT_TIME_DX = 0 };
   // (PM is on the bottom bezel, beside BT.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
@@ -1140,7 +1114,7 @@ static void draw_time(void) {
   // As on the original, the colon's dots are centred 36% and 70% of the way down the digits.
   // Dotted digits have a colon of 2x2 dots, hollow ones of hollow squares. During Quiet Time it
   // is a line instead, from a little above the first dot to a little below the second.
-  const int dot = 7, dot1 = th * 36 / 100, dot2 = th * 70 / 100;  // dot size; centres below the top
+  const int dot = 8, dot1 = th * 36 / 100, dot2 = th * 70 / 100;  // dot size; centres below the top
   if (s_quiet) {
     const int y0 = ty + dot1 - dot / 2 - QUIET_LINE_EXTRA, y1 = ty + dot2 - dot / 2 + dot + QUIET_LINE_EXTRA;
     if (s_fill == FILL_DOTS) {
@@ -1560,7 +1534,7 @@ static void draw_rules(void);
 // The battery, part of the bottom bar's border: its % on a plate set into the line near its left end,
 // and its charge as ten dashes along the border's path (the border made thicker).
 static void draw_charge_border(void) {
-  const int pct = s_battery.charge_percent, cap = BEZEL_CAP[BG_SMALL];
+  const int pct = s_battery.charge_percent, cap = BEZEL_CAP[BG_NORMAL];
   const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12;
   // The plate and the charge: with custom colours their own (Battery plate and charge), unless that
   // wouldn't show on the screen or the bar; else the border's.
@@ -1569,35 +1543,33 @@ static void draw_charge_border(void) {
   const GColor c = own && oc.argb != s_lcd.argb && oc.argb != bar_bg().argb ? oc : s_col[COL_RULES];
   char text[6];
   snprintf(text, sizeof(text), "%d%%", pct);
-  const int tw = bezel_ink_width(BG_SMALL, text), twm = bezel_ink_width(BG_SMALL, "100%");
+  const int tw = bezel_ink_width(BG_NORMAL, text), twm = bezel_ink_width(BG_NORMAL, "100%");
   const int yl = y0 + panel_tab_dip(0);              // the line's row at the left end (2 px: yl, yl + 1)
   // The plate's rows: 1 px around the label, centred on the line, unless that comes within 4 px of
   // the time's bottom or (with its 1 px moat) of the low / high / feels-like ink.
   int top, bottom;
   time_rows(&top, &bottom);
-  const int ph = cap + 2, rt = s_range_ink_top > 0 ? s_range_ink_top : y0 + 10;
+  const int ph = cap + 4, rt = s_range_ink_top > 0 ? s_range_ink_top : y0 + 10;
   int pt = yl - (ph - 2) / 2;
   if (pt + ph + 1 + 4 > rt) pt = rt - 5 - 1 - ph;
-  if (pt < bottom + 5) pt = bottom + 5;
-  const int pb = pt + ph - 1;
+  const int clock_bottom = s_time_ink_bottom > bottom ? s_time_ink_bottom : bottom;
+  if (pt < clock_bottom + 5) pt = clock_bottom + 5;
   // Ten dashes of one pitch D along the border: one on the line left of the plate (from the screen's
   // edge), 4 px, the plate (sized for "100%", so it stays put), 4 px, and nine along the rest of the
   // path: the top line (with its Center tab step), the 45-degree arm and the divider to the bottom.
-  // A dash is D - 2 steps long (2 px gaps). D + 2 + (3 + twm + 3) + 4 + 9 D = the path, so:
+  // A dash is D - 2 steps long (2 px gaps). D + 2 + (4 + twm + 4) + 4 + 9 D = the path, so:
   const int ye = PBL_DISPLAY_HEIGHT - 1;
-  const int C = xd + ye - y0 - arm + 1 - 2 - 6 - 4;   // the path's steps less the fixed ones
+  const int C = xd + ye - y0 - arm + 1 - 2 - 8 - 4;   // the path's steps less the fixed ones
   const int D = (C - twm) / 10, rem = (C - twm) - 10 * D;  // (the remainder widens the plate's padding)
-  const int px0 = D + 2, px1 = px0 + 3 + twm + 3 + rem - 1;
-  // The plate (corners cut 2 px), straight on the bar where it overlaps it.
-  for (int y = pt; y <= pb; y++) {
-    const int cut = y - pt < 2 ? 2 - (y - pt) : pb - y < 2 ? 2 - (pb - y) : 0;
-    fill(px0 + cut, y, px1 - px0 + 1 - 2 * cut, 1, c, false);
-  }
+  const int px0 = D + 2, px1 = px0 + 4 + twm + 4 + rem - 1;
+  // The plate: a rectangle, 2 px over and under the label and 4 px beside it, straight on the bar
+  // where it overlaps it.
+  fill(px0, pt, px1 - px0 + 1, ph, c, false);
   // Its label: with custom colours its own (Battery text) unless that's the plate's; else the screen's
   // colour where that reads on the plate, else black or white.
   const GColor tc = own && s_col[COL_DATE].argb != c.argb ? s_col[COL_DATE]
       : is_dark(c) != is_dark(s_lcd) ? s_lcd : is_dark(c) ? GColorWhite : GColorBlack;
-  bezel_draw_text_on(BG_SMALL, text, px0 + 3 + (rem + twm - tw + 1) / 2, pt + 1, tc, c, DENSITY_FULL);
+  bezel_draw_text_on(BG_NORMAL, text, px0 + 4 + (rem + twm - tw + 1) / 2, pt + 2, tc, c, DENSITY_FULL);
   // A charged dash is the border 4 px thick (1 px more on either side; 3 px, centred, on a Ruler hairline); the rest stays as it is.
   const int n = (pct + 5) / 10, gx1 = px1 + 1 + 4;
   const int L1 = xd - arm - gx1, K = L1 + arm + (ye - (y0 + arm) + 1);
@@ -1780,7 +1752,8 @@ static int top_temp_start(void) {
 // A scratch rectangle (the LCD's top right) for drawing something, measuring its ink and wiping it.
 #define SAVE_X 110
 #define SAVE_W (LCD_X + LCD_W - SAVE_X)
-#define SAVE_H 80
+#define SAVE_H 88  // (the time, TIME_H tall, from 2 px over it, with room)
+_Static_assert(TIME_H + 4 <= SAVE_H, "the time must fit the measuring rectangle");
 static int s_day_ink_top = -1;  // the weekday's and day's ink top as last drawn, or -1
 static void save_rect(int y0, bool restore);
 static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, int *b);
@@ -2036,16 +2009,19 @@ static void draw_lcd(void) {
     // (its rows: an 8 in the last digit's box, or in a font each digit there, the rows most of them
     // reach (round ones overshoot flat ones by a pixel) -- drawn, measured and wiped)
     const int sy = TIME_Y - 2, n = font_active() ? 10 : 1;
-    int tops[10], bots[10], rights[10], m = 0;
+    int tops[10], bots[10], rights[10], m = 0, ink_bottom = -1;
     for (int d = 0; d < n; d++) {
       int l, t, r, b2;
       save_rect(sy, false);
       if (font_active()) font_draw_centered(FG_TIME, '0' + d, TIME_RIGHT - TIME_W / 2,
                                             TIME_Y + (TIME_H + font_height(FG_TIME)) / 2, s_col[COL_MINUTES]);
       else draw_digit(TIME_RIGHT - TIME_W, TIME_Y, TIME_W, TIME_H, 8, s_col[COL_MINUTES]);
+      int l2, t2, r2, b3;
+      if (saved_ink(sy, &l2, &t2, &r2, &b3) && b3 > ink_bottom) ink_bottom = b3;
       if (saved_ink_of(sy, &s_col[COL_MINUTES], &l, &t, &r, &b2)) tops[m] = t, bots[m] = b2, rights[m] = r, m++;
       save_rect(sy, true);
     }
+    s_time_ink_bottom = ink_bottom;
     s_time_top = s_time_bottom = s_time_right = -1;
     for (int c = 0, ct = 0, cb = 0, cr = 0; c < m; c++) {
       int kt = 0, kb = 0, kr = 0;
@@ -2086,7 +2062,6 @@ static void draw_lcd(void) {
     s_temp_ink_top = -1;
     for (int k = 0; k < h && k < SIG_MAX; k++) if (a[k] != b[k]) { s_temp_ink_top = k; break; }
   }
-  draw_steps();  // (after the time and the temperature: it lines up with both)
   if (s_settings.lcd_dots) draw_lcd_dots();
 }
 
@@ -2543,7 +2518,7 @@ static uint8_t parse_digit_style(const char *name) {
     { "blocky", DIGITS_BLOCKY },
   };
   for (unsigned i = 0; i < ARRAY_LENGTH(STYLES); i++) {
-    if (strcmp(name, STYLES[i].name) == 0) return STYLES[i].style;
+    if (strcmp(name, STYLES[i].name) == 0) return current_style(STYLES[i].style);
   }
   return DIGITS_SEGMENT;
 }
@@ -2645,11 +2620,6 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   // Appearance
   if ((t = dict_find(iter, MESSAGE_KEY_DigitStyle))) {
     s_settings.digit_style = parse_digit_style(t->value->cstring);
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_StepsGoal))) {
-    const int v = atoi(t->value->cstring);
-    s_settings.steps_goal = v >= 1000 && v <= 50000 ? v : 0;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_NightDigits))) {  // "day", or a style (not a dotted one)
@@ -2786,6 +2756,9 @@ static void init(void) {
     persist_write_data(SETTINGS_KEY, &s_settings, sizeof(s_settings));
   }
   if (s_settings.digit_style >= DIGITS_COUNT) s_settings.digit_style = DIGITS_SEGMENT;
+  s_settings.digit_style = current_style(s_settings.digit_style);
+  if (s_settings.night_digits && s_settings.night_digits <= DIGITS_COUNT)
+    s_settings.night_digits = current_style(s_settings.night_digits - 1) + 1;
   if (s_settings.line_style >= LINES_COUNT || s_settings.line_style == LINES_SOLID) s_settings.line_style = LINES_HUD;
   if (s_settings.edge_style >= EDGE_COUNT) s_settings.edge_style = EDGE_MATCH;
   if (s_settings.range_marks >= MARKS_COUNT) s_settings.range_marks = MARKS_TALL;
