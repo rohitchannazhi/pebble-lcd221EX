@@ -68,7 +68,7 @@ heart rate and weather are sample values.
 | | LCD panel | LCD window edge (the lines above and below the LCD, in any Window edge style), LCD background, unlit segments and labels |
 | | Top row | Steps, weekday and day |
 | | Time | Hour digits, colon, minute digits |
-| | Bottom row | Low / high / feels-like with their arrows and FL; bottom bar border; divider lines (between the low / high / feels-like); battery plate and charge; battery text; temperature (including the degree mark) |
+| | Bottom row | Low / high / feels-like with their arrows and FL; bottom bar border; divider lines (between the low / high / feels-like); battery plate; battery charge (the dashes along the border); battery text; temperature (including the degree mark) |
 | Alerts | Vibrate on phone disconnect | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
 | | Vibrate on phone reconnect | Short pulse (same patterns) |
 

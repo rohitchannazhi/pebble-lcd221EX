@@ -191,8 +191,8 @@ static uint32_t color_key(int i) {
   return keys[i];
 }
 
-// (COL_FRAME, the old indicator grid's outline, and COL_SIG, the hourly chime's indicator, are
-// no longer drawn; they stay so saved colours keep their places.)
+// (Old slots reused: COL_FRAME, the indicator grid's outline, is the battery's charge; COL_CHG its plate;
+// COL_SIG the divider lines; COL_DATE the battery's text. The rest stay so saved colours keep their places.)
 
 static Window *s_window;
 static Layer *s_canvas;
@@ -1531,13 +1531,14 @@ static GColor bar_bg(void);
 static GColor bar_ink(void);
 static GColor dot_color_on(GColor c);
 static void draw_rules(void);
+static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
 // The battery, part of the bottom bar's border: its % on a plate set into the line near its left end,
 // and its charge as ten dashes along the border's path (the border made thicker).
 static void draw_charge_border(void) {
   const int pct = s_battery.charge_percent, cap = BEZEL_CAP[BG_NORMAL];
   const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12;
-  // The plate and the charge: with custom colours their own (Battery plate and charge), unless that
-  // wouldn't show on the screen or the bar; else the border's.
+  // The plate: with custom colours its own (Battery plate), unless that wouldn't show on the screen or
+  // the bar; else the border's.
   const bool own = s_colors.enabled && !s_night;
   const GColor oc = s_col[COL_CHG];
   const GColor c = own && oc.argb != s_lcd.argb && oc.argb != bar_bg().argb ? oc : s_col[COL_RULES];
@@ -1554,6 +1555,7 @@ static void draw_charge_border(void) {
   if (pt + ph + 1 + 4 > rt) pt = rt - 5 - 1 - ph;
   const int clock_bottom = s_time_ink_bottom > bottom ? s_time_ink_bottom : bottom;
   if (pt < clock_bottom + 5) pt = clock_bottom + 5;
+  const int pb = pt + ph - 1;
   // Ten dashes of one pitch D along the border: one on the line left of the plate (from the screen's
   // edge), 4 px, the plate (sized for "100%", so it stays put), 4 px, and nine along the rest of the
   // path: the top line (with its Center tab step), the 45-degree arm and the divider to the bottom.
@@ -1562,9 +1564,11 @@ static void draw_charge_border(void) {
   const int C = xd + ye - y0 - arm + 1 - 2 - 8 - 4;   // the path's steps less the fixed ones
   const int D = (C - twm) / 10, rem = (C - twm) - 10 * D;  // (the remainder widens the plate's padding)
   const int px0 = D + 2, px1 = px0 + 4 + twm + 4 + rem - 1;
-  // The plate: a rectangle, 2 px over and under the label and 4 px beside it, straight on the bar
-  // where it overlaps it.
-  fill(px0, pt, px1 - px0 + 1, ph, c, false);
+  // The plate: a rectangle with its corners rounded off (2 px), 2 px over and under the label and 4 px
+  // beside it, straight on the bar where it overlaps it.
+  for (int y = pt; y <= pb; y++)
+    for (int x = px0; x <= px1; x++)
+      if (in_round_rect(x, y, px0, pt, px1 - px0 + 1, ph, 2)) fill(x, y, 1, 1, c, false);
   // Its label: with custom colours its own (Battery text) unless that's the plate's; else the screen's
   // colour where that reads on the plate, else black or white.
   const GColor tc = own && s_col[COL_DATE].argb != c.argb ? s_col[COL_DATE]
@@ -1573,7 +1577,10 @@ static void draw_charge_border(void) {
   // A charged dash is the border 4 px thick (1 px more on either side; 3 px, centred, on a Ruler hairline); the rest stays as it is.
   const int n = (pct + 5) / 10, gx1 = px1 + 1 + 4;
   const int L1 = xd - arm - gx1, K = L1 + arm + (ye - (y0 + arm) + 1);
-  const GColor ink = c;  // same colour as the border and the plate
+  // The charge: with custom colours its own (Battery charge, in the old COL_FRAME's slot), unless that
+  // wouldn't show on the screen or the bar; else the border's.
+  const GColor oi = s_col[COL_FRAME];
+  const GColor ink = own && oi.argb != s_lcd.argb && oi.argb != bar_bg().argb ? oi : s_col[COL_RULES];
   const int th = s_settings.line_style == LINES_RULER ? 3 : 4;  // (centred on a Ruler's 1 px hairline)
   for (int x = 0; x < D - 2 && n >= 1; x++) {  // the one on the left
     const int y = y0 + panel_tab_dip(x);

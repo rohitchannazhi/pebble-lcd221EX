@@ -32,7 +32,7 @@ Every element must line up with its neighbours, every time, without being asked:
   form without the icon.
 - The bottom bar's border runs from the screen's left edge along the top of the low / high /
   feels-like, down a 45-degree arm and the divider to the screen's bottom. The battery is part of it:
-  its % (the status row's size) on a rectangular plate (2 px over and under the label, 4 px beside it;
+  its % (the status row's size) on a rectangular plate (corners rounded 2 px) (2 px over and under the label, 4 px beside it;
   fixed width, sized for 100%) set into the line, centred on it unless that comes within 4 px of the
   time's ink (faint edges included) or 5 px of the low / high / feels-like; and ten dashes of one pitch along
   the path (one left of the plate, 4 px either side of the plate, nine after it, 2 px gaps; the

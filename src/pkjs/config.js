@@ -236,7 +236,8 @@ module.exports = [
       colorItem("ColTopRight", "Low / high / feels-like, arrows and FL", "000000"),
       colorItem("ColRules", "Bottom bar border", "000000"),
       colorItem("ColSig", "Divider lines", "000000"),
-      colorItem("ColChg", "Battery plate and charge", "000000"),
+      colorItem("ColChg", "Battery plate", "000000"),
+      colorItem("ColFrame", "Battery charge", "55aaff"),
       colorItem("ColDate", "Battery text", "ffffff"),
       colorItem("ColRight", "Temperature", "000000")
     ]
