@@ -4,6 +4,7 @@ const fs = require('fs');
 const R = require('path').join(__dirname, '../../src/pkjs/');
 const config = require(R + 'config');
 const data = require(R + 'preview-data');
+const migrate = require(R + 'migrate');  // (specs may use the older settings' names)
 function defaults() {
   const out = {};
   (function walk(items) {
@@ -61,7 +62,7 @@ function render(spec, settings){
   for (const spec of specs) {
     await p.setContent(page);
     await p.evaluate(() => ready);
-    const settings = Object.assign(defaults(), spec.settings);
+    const settings = Object.assign(defaults(), migrate(spec.settings || {}));
     shots.push({ label: spec.label, url: await p.evaluate(([s, st]) => render(s, st), [spec, settings]) });
   }
   let h = '<body style="margin:0;background:#fff;font:14px sans-serif"><div style="display:grid;grid-template-columns:repeat(4,420px);padding:10px">';

@@ -14,7 +14,10 @@ Node scripts (Playwright's Chromium) that render the face through the WebAssembl
 "settings": { ...messageKey: value } }`. Settings start from the settings page's defaults
 (`src/pkjs/config.js`).
 
-For measuring, give each element its own custom colour (CustomColors 1 and, for example,
+Older settings' names (CustomColors, Inverted, CaseColor) still work: specs go through
+`src/pkjs/migrate.js`.
+
+For measuring, give each element its own custom colour (ColorTheme custom and, for example,
 ColWeekday 0x00FF00 for the steps, ColHours 0x0000FF, ColMinutes 0xFF00FF, ColColon 0xFF0000,
 ColHeart 0xFF8800 for the heart rate, ColChg 0xAA00FF for the battery plate and charge, ColPm 0xFFFF00)
 so the scripts can tell them apart. Each script's header names the colours it expects.

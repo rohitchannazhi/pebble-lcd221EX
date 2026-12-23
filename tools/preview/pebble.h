@@ -27,6 +27,7 @@ typedef union { uint8_t argb; struct { uint8_t b:2, g:2, r:2, a:2; }; } GColor;
 #define GColorWhiteARGB8 0xFF
 #define GColorLightGrayARGB8 0xEA
 #define GColorDarkGrayARGB8 0xD5
+#define GColorPictonBlueARGB8 0xDB
 #define GColorBlack ((GColor){.argb=0xC0})
 #define GColorWhite ((GColor){.argb=0xFF})
 #define GColorLightGray ((GColor){.argb=0xEA})

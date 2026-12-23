@@ -17,13 +17,13 @@ module.exports = function () {
     timeFormat.on('change', syncHourZero);
     syncHourZero();
 
-    // A colour picker only matters while "Custom color..." is the backlight (case) choice.
-    [['BacklightColor', 'BacklightCustom'], ['CaseColor', 'CaseCustom']].forEach(function (pair) {
-      var choice = item(pair[0]), custom = item(pair[1]);
-      function sync() { if (choice.get() === 'custom') custom.show(); else custom.hide(); }
-      choice.on('change', sync);
-      sync();
-    });
+    // The backlight's colour picker only matters while "Custom color..." is chosen.
+    var backlight = item('BacklightColor'), backlightCustom = item('BacklightCustom');
+    function syncBacklight() {
+      if (backlight.get() === 'custom') backlightCustom.show(); else backlightCustom.hide();
+    }
+    backlight.on('change', syncBacklight);
+    syncBacklight();
 
     // The night digit style only matters with Night mode on.
     var nightMode = item('NightMode'), nightDigits = item('NightDigits');
@@ -31,15 +31,13 @@ module.exports = function () {
     nightMode.on('change', syncNight);
     syncNight();
 
-    // The individual colours only matter while "Use custom colors" is on (they are all in the
-    // group "colors"); the Inverted switch is replaced by them then. (Case color always applies.)
-    var customColors = item('CustomColors'), inverted = item('Inverted');
+    // The individual colours (the group "colors") only matter with the Custom theme.
+    var theme = item('ColorTheme');
     function syncColors() {
-      var on = !!customColors.get();
+      var on = theme.get() === 'custom';
       clayConfig.getItemsByGroup('colors').forEach(function (it) { if (on) it.show(); else it.hide(); });
-      if (on) inverted.hide(); else inverted.show();
     }
-    customColors.on('change', syncColors);
+    theme.on('change', syncColors);
     syncColors();
 
     // Live preview: the face as it would look with the settings as they are now, before Save.

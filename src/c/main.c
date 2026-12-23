@@ -69,8 +69,8 @@ static uint8_t current_style(int st) {
 // Divider line styles.
 enum { LINES_SOLID = 0, LINES_SEGMENTED = 1, LINES_RULER = 2, LINES_BRACKETS = 3, LINES_HUD = 4, LINES_COUNT };
 
-// The LCD window's top and bottom edges: like the dividers, or a style of their own.
-enum { EDGE_MATCH = 0, EDGE_TAB = 1, EDGE_NOTCHED = 2, EDGE_COUNT };
+// The bottom bar's border: straight, or stepping up past its middle. (2 was a notched window edge.)
+enum { EDGE_MATCH = 0, EDGE_TAB = 1, EDGE_COUNT };
 
 // What marks today's low and high: fading chevrons (MARKS_TALL), triangles, or LO / HI.
 enum { MARKS_TALL = 0, MARKS_TRIANGLES = 1, MARKS_LOHI = 2, MARKS_COUNT };
@@ -94,12 +94,12 @@ typedef struct {
   // Bottom bezel
   char unused_bezel_label[16];  // (was the bottom bezel's text label)
   // Appearance
-  bool silver;                 // silver case instead of black (unless case_custom)
+  bool silver;                 // silver bottom bar instead of black (older saves, without case_custom)
   bool inverted;               // light digits on a dark LCD
   uint8_t digit_style;         // DIGITS_SEGMENT, or one of the pre-rendered fonts
   uint8_t line_style;          // LINES_HUD, ... (the dividers in the bottom part of the LCD; LINES_SOLID
                                // is gone: older saves' becomes LINES_HUD)
-  uint8_t edge_style;          // EDGE_MATCH (the divider style's edge) or one of the window edge styles
+  uint8_t edge_style;          // EDGE_MATCH (straight) or EDGE_TAB (stepped): the bottom bar's border
   uint8_t unused_indicator_style;  // (was pills, active only or icons for BT and PM)
   bool ghosts;                 // show faint unlit segments
   uint32_t backlight;          // 0xRRGGBB tint, BACKLIGHT_SYSTEM, or BACKLIGHT_CUSTOM
@@ -108,8 +108,8 @@ typedef struct {
   uint8_t vibe_disconnect;     // VibeChoice played when the phone disconnects
   uint8_t vibe_connect;        // VibeChoice played when it reconnects
   // Appearance, added later in what was the struct's padding (older saves: see init())
-  uint8_t case_custom;         // 1: the case in case_argb instead of black or silver
-  uint8_t case_argb;           // GColor8 of the custom case colour
+  uint8_t case_custom;         // 1: the bottom bar in case_argb (always, once saved by today's settings page)
+  uint8_t case_argb;           // GColor8 of the bottom bar
   // Added after that (older saves are shorter: these keep their defaults)
   uint8_t unused_weather_box;  // (was the "Weather layout" switch: that layout is the only one now)
   uint8_t lcd_dots;            // 1: the LCD background dotted (25%) in the unlit segments' colour
@@ -119,9 +119,9 @@ typedef struct {
   uint8_t show_rain;           // 1: the chance of rain (e.g. 40%) on the bottom bezel
   uint8_t night_digits;        // night mode's digit style + 1, or 0: the day's (see digit_style)
   uint16_t unused_steps_goal;  // (was the steps scale's top)
-  uint8_t weather_panel;       // (unused: there was a choice of layouts)
+  uint8_t unused_weather_panel;  // (was a choice of layouts)
   uint8_t bottom_dots;         // 1: the bottom bezel textured with 25% dots (see bezel_dot_color)
-  uint8_t panel_grain;         // (unused: the weather panel as part of the bottom bar takes bottom_dots)
+  uint8_t unused_panel_grain;
 } Settings;
 
 typedef struct {
@@ -141,17 +141,28 @@ typedef struct {
 enum { WX_NONE = 0, WX_SUN, WX_MOON, WX_PARTLY, WX_PARTLY_NIGHT, WX_CLOUD, WX_RAIN, WX_SNOW, WX_STORM, WX_FOG,
        WX_COUNT };
 
-// Every part of the face whose colour can be chosen on the settings page ("Custom colors").
+// Every part of the face whose colour can be chosen on the settings page (the Custom theme). The names
+// are those of older layouts, and the unused ones stay, so saved colours keep their places.
 // The order is the order of color_key() and COLOR_DEFAULTS below.
 typedef enum {
-  COL_CASE, COL_PANEL, COL_TOP_RIGHT, COL_BADGE, COL_HEART, COL_LABEL,  // the case, the bottom bezel, and the weather
-                                                                           // panel: its background (in the old top-left
-                                                                           // text's slot) and its numbers, arrows and FL
-                                                                           // (COL_TOP_RIGHT, the old top-right text's)
-  COL_EDGE, COL_LCD, COL_UNLIT,                                            // the LCD window
-  COL_WEEKDAY, COL_FRAME, COL_BT, COL_CHG, COL_SIG, COL_MUTE,              // top row (COL_BT: the bottom bezel's; FRAME, CHG, SIG, MUTE unused)
-  COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,                               // the time
-  COL_DST, COL_DATE, COL_RULES, COL_RIGHT,                                 // bottom row of the LCD (COL_DST: unused)
+  COL_CASE,            // the bottom bar (chosen on its own, for every theme: Settings.case_argb)
+  COL_UNUSED_PANEL,
+  COL_TOP_RIGHT,       // the low / high / feels-like with their marks
+  COL_BADGE, COL_HEART,  // the heart, the heart rate
+  COL_LABEL,           // the chance of rain's pill (none in the screen's colour)
+  COL_UNUSED_EDGE,
+  COL_LCD, COL_UNLIT,  // the screen, the unlit segments
+  COL_WEEKDAY,         // the weekday, the date and the steps
+  COL_FRAME,           // the battery's charge
+  COL_BT,              // Bluetooth off
+  COL_CHG,             // the battery's plate
+  COL_SIG,             // the lines between the low / high / feels-like
+  COL_UNUSED_MUTE,
+  COL_HOURS, COL_COLON, COL_MINUTES, COL_PM,
+  COL_UNUSED_DST,
+  COL_DATE,            // the battery's text
+  COL_RULES,           // the bottom bar's border
+  COL_RIGHT,           // the weather picture and the temperature
   COL_COUNT
 } ColorId;
 
@@ -165,34 +176,40 @@ typedef struct {
 // The normal theme (black ink on a white LCD, black case), which is what the settings page
 // shows until a colour is changed.
 static const uint8_t COLOR_DEFAULTS[COL_COUNT] = {
-  [COL_CASE] = GColorBlackARGB8,
-  [COL_PANEL] = GColorLightGrayARGB8, [COL_TOP_RIGHT] = GColorBlackARGB8,
-  [COL_BADGE] = GColorWhiteARGB8, [COL_HEART] = GColorWhiteARGB8, [COL_LABEL] = GColorWhiteARGB8,
-  [COL_EDGE] = GColorBlackARGB8, [COL_LCD] = GColorWhiteARGB8, [COL_UNLIT] = GColorLightGrayARGB8,
-  [COL_WEEKDAY] = GColorBlackARGB8, [COL_FRAME] = GColorBlackARGB8, [COL_BT] = GColorWhiteARGB8,
-  [COL_CHG] = GColorBlackARGB8, [COL_SIG] = GColorBlackARGB8, [COL_MUTE] = GColorBlackARGB8,
+  [COL_TOP_RIGHT] = GColorWhiteARGB8, [COL_BADGE] = GColorBlackARGB8, [COL_HEART] = GColorBlackARGB8,
+  [COL_LABEL] = GColorWhiteARGB8, [COL_LCD] = GColorWhiteARGB8, [COL_UNLIT] = GColorLightGrayARGB8,
+  [COL_WEEKDAY] = GColorBlackARGB8, [COL_FRAME] = GColorPictonBlueARGB8, [COL_BT] = GColorBlackARGB8,
+  [COL_CHG] = GColorBlackARGB8, [COL_SIG] = GColorDarkGrayARGB8,
   [COL_HOURS] = GColorBlackARGB8, [COL_COLON] = GColorBlackARGB8, [COL_MINUTES] = GColorBlackARGB8,
-  [COL_PM] = GColorWhiteARGB8,
-  [COL_DST] = GColorBlackARGB8, [COL_DATE] = GColorWhiteARGB8, [COL_RULES] = GColorBlackARGB8,
+  [COL_PM] = GColorBlackARGB8, [COL_DATE] = GColorWhiteARGB8, [COL_RULES] = GColorBlackARGB8,
   [COL_RIGHT] = GColorBlackARGB8,
 };
 
-// The app-message key of each colour (the same order as ColorId). The SDK declares the
-// MESSAGE_KEY_* names as variables, not constants, so this cannot be a static initializer.
-static uint32_t color_key(int i) {
-  const uint32_t keys[COL_COUNT] = {
-    MESSAGE_KEY_ColCase, MESSAGE_KEY_ColTopLeft, MESSAGE_KEY_ColTopRight, MESSAGE_KEY_ColBadge,
-    MESSAGE_KEY_ColHeart, MESSAGE_KEY_ColLabel, MESSAGE_KEY_ColEdge, MESSAGE_KEY_ColLcd,
-    MESSAGE_KEY_ColUnlit, MESSAGE_KEY_ColWeekday, MESSAGE_KEY_ColFrame, MESSAGE_KEY_ColBt,
-    MESSAGE_KEY_ColChg, MESSAGE_KEY_ColSig, MESSAGE_KEY_ColMute, MESSAGE_KEY_ColHours,
-    MESSAGE_KEY_ColColon, MESSAGE_KEY_ColMinutes, MESSAGE_KEY_ColPm, MESSAGE_KEY_ColDst,
-    MESSAGE_KEY_ColDate, MESSAGE_KEY_ColRules, MESSAGE_KEY_ColRight,
-  };
-  return keys[i];
+// The app-message key of each colour (0: none). The SDK declares the MESSAGE_KEY_* names as
+// variables, not constants, so this cannot be a static initializer.
+static uint32_t color_key(ColorId i) {
+  switch (i) {
+    case COL_TOP_RIGHT: return MESSAGE_KEY_ColTopRight;
+    case COL_BADGE: return MESSAGE_KEY_ColBadge;
+    case COL_HEART: return MESSAGE_KEY_ColHeart;
+    case COL_LABEL: return MESSAGE_KEY_ColLabel;
+    case COL_LCD: return MESSAGE_KEY_ColLcd;
+    case COL_UNLIT: return MESSAGE_KEY_ColUnlit;
+    case COL_WEEKDAY: return MESSAGE_KEY_ColWeekday;
+    case COL_FRAME: return MESSAGE_KEY_ColFrame;
+    case COL_BT: return MESSAGE_KEY_ColBt;
+    case COL_CHG: return MESSAGE_KEY_ColChg;
+    case COL_SIG: return MESSAGE_KEY_ColSig;
+    case COL_HOURS: return MESSAGE_KEY_ColHours;
+    case COL_COLON: return MESSAGE_KEY_ColColon;
+    case COL_MINUTES: return MESSAGE_KEY_ColMinutes;
+    case COL_PM: return MESSAGE_KEY_ColPm;
+    case COL_DATE: return MESSAGE_KEY_ColDate;
+    case COL_RULES: return MESSAGE_KEY_ColRules;
+    case COL_RIGHT: return MESSAGE_KEY_ColRight;
+    default: return 0;
+  }
 }
-
-// (Old slots reused: COL_FRAME, the indicator grid's outline, is the battery's charge; COL_CHG its plate;
-// COL_SIG the divider lines; COL_DATE the battery's text. The rest stay so saved colours keep their places.)
 
 static Window *s_window;
 static Layer *s_canvas;
@@ -870,8 +887,7 @@ static void use_night_colors(void) {
   s_col[COL_MINUTES] = GColorFromHEX(0xFF0000);
   s_col[COL_UNLIT] = GColorWhite;  // no unlit segments or faint labels at night
   s_col[COL_BADGE] = GColorFromHEX(0xFF0000);
-  s_col[COL_EDGE] = s_col[COL_RULES] = GColorDarkGray;
-  s_col[COL_PANEL] = GColorLightGray;
+  s_col[COL_RULES] = GColorDarkGray;
 }
 
 static void apply_theme(void) {
@@ -893,11 +909,9 @@ static void apply_theme(void) {
     const GColor frame_text = is_dark(frame) ? GColorWhite : GColorBlack;
     for (int i = 0; i < COL_COUNT; i++) s_col[i] = ink;
     s_col[COL_CASE] = frame;
-    s_col[COL_BADGE] = frame_text;
-    s_col[COL_HEART] = s_col[COL_LABEL] = s_col[COL_BT] = s_col[COL_PM] = frame_text;
-    s_col[COL_EDGE] = GColorBlack;
+    s_col[COL_LABEL] = GColorWhite;  // (the rain's pill: on the dark screen only)
     s_col[COL_LCD] = inv ? GColorBlack : GColorWhite;
-    s_col[COL_UNLIT] = s_col[COL_PANEL] = inv ? GColorDarkGray : GColorLightGray;
+    s_col[COL_UNLIT] = inv ? GColorDarkGray : GColorLightGray;
     // The weather panel's numbers: the LCD's ink, or on the case colour (part of the bottom bar)
     // the case's text colour.
     s_col[COL_TOP_RIGHT] = frame_text;
@@ -1601,17 +1615,14 @@ static void draw_charge_border(void) {
 }
 static void draw_rules(void) {
   const GColor c = s_col[COL_RULES];
-  const int y0 = ROW3_LINE_Y, yb = LCD_Y + LCD_H - 1, xd = ROW3_DIV_X;
+  const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X;
   if (s_settings.line_style == LINES_BRACKETS) {  // no lines: the box's four corners, except the
-    // bottom-left while the LCD's own corner brackets are there (the matching window edge), 2 px
-    // below them
-    const int outer_bottom = s_settings.edge_style == EDGE_MATCH ? 0 : CORNER_BL;
-    // (Its top corners left out: the battery's charge dashes run along the top in their place.)
-    draw_brackets(2, xd - 3, y0 + 1, yb - 1, CORNER_BR | outer_bottom, 10, 2, c);
+    // top ones, where the battery's charge dashes run; the right one stands on the divider's line
+    draw_brackets(2, xd + 1, y0, PBL_DISPLAY_HEIGHT - 3, CORNER_BL | CORNER_BR, 10, 2, c);
     return;
   }
-  // The HUD chamfer's path: the line along the top of the box (from the screen's left edge), a 45-degree arm down into the divider, and the divider. HUD chamfer draws it 2 px thick;
-  // Segmented in 6 px dashes; Ruler ticks as a hairline with ticks (into the box from the line,
+  // The border's path: the line along the top of the box (from the screen's left edge), a 45-degree arm
+  // down into the divider, and the divider. LINES_HUD (Solid line) draws it 2 px thick; Segmented in 6 px dashes; Ruler ticks as a hairline with ticks (into the box from the line,
   // a longer one every 32 px, and beside the divider every 8).
   const int arm = 12, style = s_settings.line_style;
   int k = 0;  // the steps along the path, for the dashes
@@ -1637,98 +1648,6 @@ static void draw_rules(void) {
     } else if (style != LINES_SEGMENTED || k % 9 < 6) {
       fill(xd, y, 2, 1, c, false);
     }
-  }
-}
-
-// The window edge styles of their own, on both edges (`top` and `bottom` are the 2 px bands' first
-// rows). Outward means into the case, inward into the LCD.
-static void draw_lcd_edge_style(GColor c, int top, int bottom) {
-  switch (s_settings.edge_style) {
-    case EDGE_TAB: {  // a 2 px line that steps 3 px out into the case around a raised centre section
-      const int x0 = 66, x1 = LCD_W - 66, rise = 3;
-      for (int e = 0; e < 2; e++) {
-        const int y = e ? bottom : top, out = e ? 1 : -1;  // out: away from the LCD
-        // The LCD reaches up (down) into the raised section.
-        fill(x0 + 2, e ? y : y + 2 - rise, x1 - x0 - 4, rise, s_lcd, false);
-        fill(LCD_X, y, x0 - LCD_X, 2, c, false);
-        fill(x1, y, LCD_W - x1, 2, c, false);
-        fill(x0 + rise, y + out * rise, x1 - x0 - 2 * rise, 2, c, false);
-        for (int i = 0; i <= rise; i++) {
-          fill(x0 + i, y + out * i, 2, 2, c, false);
-          fill(x1 - 2 - i, y + out * i, 2, 2, c, false);
-        }
-      }
-      break;
-    }
-    case EDGE_NOTCHED:  // a 2 px line with three small gaps, its ends bent 45 degrees into the LCD
-      for (int e = 0; e < 2; e++) {
-        const int y = e ? bottom : top, in = e ? -1 : 1;
-        int x = 6;
-        static const uint8_t GAPS[] = { 48, 98, 148 };  // each gap is 4 px
-        for (unsigned g = 0; g <= ARRAY_LENGTH(GAPS); g++) {
-          const int end = g < ARRAY_LENGTH(GAPS) ? GAPS[g] : LCD_W - 6;
-          fill(x, y, end - x, 2, c, false);
-          x = end + 4;
-        }
-        for (int i = 1; i <= 4; i++) {
-          const int row = y + in * i + (e ? 1 : 0);
-          fill(6 - i, row, 2, 1, c, false);
-          fill(LCD_W - 7 + i, row, 2, 1, c, false);
-          // The LCD's corners outside the bends are the case's.
-          fill(0, row, 6 - i, 1, s_col[COL_CASE], false);
-          fill(LCD_W - 5 + i, row, 5 - i, 1, s_col[COL_CASE], false);
-        }
-      }
-      break;
-    default:
-      break;
-  }
-}
-
-// The LCD window's top and bottom edges (the 2px bands between it and the case) in the divider
-// line style, in the dividers' colour. Solid keeps the plain edge drawn in canvas_update.
-static void draw_lcd_edges(void) {
-  // The window edge colour with custom colours; otherwise the dividers' colour (the plain theme's
-  // edge is black, which a black case would hide).
-  const GColor c = s_colors.enabled ? s_col[COL_EDGE] : s_col[COL_RULES];
-  const int top = LCD_Y - 2, bottom = LCD_Y + LCD_H;  // each band is 2 rows
-  if (s_settings.edge_style != EDGE_MATCH) {
-    draw_lcd_edge_style(c, top, bottom);
-    return;
-  }
-  switch (s_settings.line_style) {
-    case LINES_SEGMENTED:
-      for (int x = 2; x < LCD_W - 2; x += 9) {
-        const int w = x + 6 > LCD_W - 2 ? LCD_W - 2 - x : 6;
-        fill(x, top, w, 2, c, false);
-        fill(x, bottom, w, 2, c, false);
-      }
-      break;
-    case LINES_RULER:  // 2 px lines, with ticks pointing into the LCD
-      fill(LCD_X, top, LCD_W, 2, c, false);
-      fill(LCD_X, bottom, LCD_W, 2, c, false);
-      for (int x = 4; x < LCD_W; x += 8) {
-        const int len = x % 32 == 4 ? 5 : 2;
-        fill(x, top + 2, 1, len, c, false);
-        fill(x, bottom - len, 1, len, c, false);
-      }
-      break;
-    case LINES_BRACKETS:  // only the LCD's four corners, bolder than the bottom row's
-      draw_brackets(LCD_X, LCD_X + LCD_W - 1, top, bottom + 1, CORNER_TL | CORNER_TR | CORNER_BL | CORNER_BR,
-                    14, 2, c);
-      break;
-    case LINES_HUD:  // lines with 45-degree tips bent into the LCD, like the main divider's ends
-      fill(6, top, LCD_W - 12, 2, c, false);
-      fill(6, bottom, LCD_W - 12, 2, c, false);
-      for (int i = 1; i <= 4; i++) {
-        fill(6 - i, top + i, 2, 1, c, false);
-        fill(LCD_W - 7 + i, top + i, 2, 1, c, false);
-        fill(6 - i, bottom + 1 - i, 2, 1, c, false);
-        fill(LCD_W - 7 + i, bottom + 1 - i, 2, 1, c, false);
-      }
-      break;
-    default:
-      break;
   }
 }
 
@@ -1867,7 +1786,6 @@ static void draw_lcd_dots(void) {
 // black (on a light one).
 #define BEZEL_DOTS_DENSITY 4
 static GColor dot_color_on(GColor c) { return mix_color(c, is_dark(c) ? GColorWhite : GColorBlack, 2); }
-static GColor bezel_dot_color(void) { return dot_color_on(s_col[COL_CASE]); }
 
 // The weather panel as part of the bottom bar: the case colour (Bottom bar color); its numbers,
 // arrows and FL in the weather panel text colour; at night (night mode), black with white numbers.
@@ -1878,22 +1796,6 @@ static GColor bar_ink(void) {
   const GColor ink = s_col[COL_TOP_RIGHT], bg = bar_bg();
   if (ink.argb == bg.argb) return is_dark(bg) ? GColorWhite : GColorBlack;
   return ink;
-}
-
-// The bottom bezel's dots, wherever its case colour shows (the LCD window edge stays as it is),
-// including the LCD's bottom corners the Notched window edge cuts off.
-static void draw_bezel_dots(void) {
-  if (!s_settings.bottom_dots) return;
-  const GColor dot = bezel_dot_color();
-  for (int y = LCD_Y + LCD_H - 4; y < PBL_DISPLAY_HEIGHT; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, y);
-    const bool corners = y < LCD_Y + LCD_H;  // in the LCD: only its cut corners (5 px at each end)
-    for (int x = row.min_x; x <= row.max_x; x++) {
-      if (corners && (s_settings.edge_style != EDGE_NOTCHED || (x > LCD_X + 4 && x < LCD_X + LCD_W - 5))) continue;
-      if (x >= BAR_COL_X) break;  // (the LCD there)
-      if (row.data[x] == s_col[COL_CASE].argb && BAYER4[y & 3][x & 3] < BEZEL_DOTS_DENSITY) row.data[x] = dot.argb;
-    }
-  }
 }
 
 // The low / high / feels-like box (left of the divider under the rule) as part of the bottom bar:
@@ -1982,7 +1884,6 @@ static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, i
 
 // Everything on the white LCD panel, drawn straight into the framebuffer.
 static void draw_lcd(void) {
-  draw_lcd_edges();
   use_digits(AREA_DAY);
   if (font_active()) {  // centred on the indicators' row (2 px left: the letters have side bearings)
     font_draw_text(FG_WEEKDAY, DAYS[s_now.tm_wday], weekday_x() - 2, 0, font_weekday_base(), ALIGN_LEFT,
@@ -2103,10 +2004,8 @@ static bool draw_rain_pill(GContext *ctx, int left) {
   // the pill would start.)
   const bool bare = s_col[COL_LABEL].argb == s_lcd.argb;
   const int x = left - (bare ? PAD : 0), y = STATUS_MID - H / 2;
-  // Its text as on a lit indicator pill: black, except in a pill darker than dark gray, where it is
-  // the case's colour, or white on a dark case.
-  const GColor pill = s_col[COL_LABEL], bg = s_col[COL_CASE];
-  const GColor ink = pill_is_dark(pill) ? (pill_is_dark(bg) ? GColorWhite : bg) : GColorBlack;
+  // Its text: black, except in a pill darker than dark gray, where it is white.
+  const GColor pill = s_col[COL_LABEL], ink = pill_is_dark(pill) ? GColorWhite : GColorBlack;
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return false;
   for (int yy = y; yy < y + H; yy++) {
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(s_fb, yy);
@@ -2382,28 +2281,12 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   // Case frame and LCD window.
   graphics_context_set_fill_color(ctx, s_col[COL_CASE]);
   graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
-  // The LCD window edge: a plain band with solid lines (and the edge matching them). The other
-  // styles draw their own edge (draw_lcd_edges) on the case instead, so the band is left out.
-  const bool plain_edge = s_settings.edge_style == EDGE_MATCH && s_settings.line_style == LINES_SOLID;
-  if (plain_edge) {
-    graphics_context_set_fill_color(ctx, s_col[COL_EDGE]);
-    graphics_fill_rect(ctx, GRect(LCD_X, LCD_Y - 2, LCD_W, LCD_H + 4), 0, GCornerNone);
-  }
   graphics_context_set_fill_color(ctx, s_lcd);
   graphics_fill_rect(ctx, GRect(LCD_X, LCD_Y, LCD_W, LCD_H), 0, GCornerNone);
-  // A black LCD (inverted) would melt into a plain black case: mark the panel's edges. (With
-  // custom colours the edge is a colour of its own.)
-  if (!s_colors.enabled && s_settings.inverted && s_col[COL_CASE].argb == GColorBlackARGB8 && plain_edge) {
-    graphics_context_set_fill_color(ctx, GColorDarkGray);
-    graphics_fill_rect(ctx, GRect(LCD_X, LCD_Y - 1, LCD_W, 1), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(LCD_X, LCD_Y + LCD_H, LCD_W, 1), 0, GCornerNone);
-  }
-
   s_quiet = quiet_time_is_active();
   s_fb = graphics_capture_frame_buffer(ctx);
   if (!s_fb) return;
   draw_lcd();
-  draw_bezel_dots();
   graphics_release_frame_buffer(ctx, s_fb);
   s_fb = NULL;
 
@@ -2594,7 +2477,7 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   }
   if ((t = dict_find(iter, MESSAGE_KEY_EdgeStyle))) {
     const char *v = t->value->cstring;
-    s_settings.edge_style = strcmp(v, "tab") == 0 ? EDGE_TAB : strcmp(v, "notched") == 0 ? EDGE_NOTCHED : EDGE_MATCH;
+    s_settings.edge_style = strcmp(v, "tab") == 0 ? EDGE_TAB : EDGE_MATCH;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_RangeMarks))) {
@@ -2617,13 +2500,6 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
     s_settings.temp_unit = strcmp(u, "C") == 0 ? UNIT_C : strcmp(u, "F") == 0 ? UNIT_F : UNIT_AUTO;
     settings_changed = true;
   }
-  // Top bezel
-
-
-
-
-  // Bottom bezel
-
   // Appearance
   if ((t = dict_find(iter, MESSAGE_KEY_DigitStyle))) {
     s_settings.digit_style = parse_digit_style(t->value->cstring);
@@ -2641,24 +2517,9 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
         : strcmp(l, "brackets") == 0 ? LINES_BRACKETS : LINES_HUD;
     settings_changed = true;
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_CaseColor))) {
-    // "black", "darkgray", "silver", "white", or "custom" (colour in CaseCustom); dark gray and white
-    // are kept as custom colours (set after CaseCustom, below)
-    const char *c = t->value->cstring;
-    s_settings.silver = strcmp(c, "silver") == 0;
-    s_settings.case_custom = strcmp(c, "custom") == 0 || strcmp(c, "darkgray") == 0 || strcmp(c, "white") == 0;
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_CaseCustom))) {
+  if ((t = dict_find(iter, MESSAGE_KEY_BarColor))) {
     s_settings.case_argb = GColorFromHEX(tuple_int(t) & 0xFFFFFF).argb;  // 0xRRGGBB from the picker
-    settings_changed = true;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_CaseColor))) {
-    if (strcmp(t->value->cstring, "darkgray") == 0) s_settings.case_argb = GColorDarkGray.argb;
-    else if (strcmp(t->value->cstring, "white") == 0) s_settings.case_argb = GColorWhite.argb;
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_Inverted))) {
-    s_settings.inverted = tuple_int(t);
+    s_settings.case_custom = 1;
     settings_changed = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_BottomBar))) {
@@ -2707,12 +2568,15 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
   }
 
   // Custom colors (the picker sends 0xRRGGBB; the display keeps the nearest of its 64 colours)
-  if ((t = dict_find(iter, MESSAGE_KEY_CustomColors))) {
-    s_colors.enabled = tuple_int(t) ? 1 : 0;
+  if ((t = dict_find(iter, MESSAGE_KEY_ColorTheme))) {  // "light", "dark" or "custom"
+    const char *v = t->value->cstring;
+    s_settings.inverted = strcmp(v, "dark") == 0;
+    s_colors.enabled = strcmp(v, "custom") == 0 ? 1 : 0;
     colors_changed = true;
   }
   for (int i = 0; i < COL_COUNT; i++) {
-    if ((t = dict_find(iter, color_key(i)))) {
+    const uint32_t key = color_key(i);
+    if (key && (t = dict_find(iter, key))) {
       s_colors.argb[i] = GColorFromHEX(tuple_int(t) & 0xFFFFFF).argb;
       colors_changed = true;
     }
@@ -2772,7 +2636,6 @@ static void init(void) {
   if (s_settings.case_custom > 1) s_settings.case_custom = 0;
   if (s_settings.lcd_dots > 1) s_settings.lcd_dots = 0;
   if (s_settings.bottom_dots > 1) s_settings.bottom_dots = 0;
-  if (s_settings.panel_grain > 1) s_settings.panel_grain = 0;
   if (s_settings.night_mode > 1) s_settings.night_mode = 0;
   if (s_settings.show_rain > 1) s_settings.show_rain = 1;
   if (s_settings.night_digits > DIGITS_COUNT || (s_settings.night_digits && dotted_style(s_settings.night_digits - 1))) {

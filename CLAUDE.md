@@ -40,6 +40,13 @@ Every element must line up with its neighbours, every time, without being asked:
   charged dash being the border 4 px thick (1 px either side of it).
 - The heart rate stands on the low / high / feels-like digits' bottom row, the heart 4 px over it.
 
+## Settings page
+
+- Every colour is in the Colors section, by place on the face from the top down; everything else is
+  with the part it changes. A new colour goes there, with a default that is what gets drawn.
+- Renaming, merging or removing a setting or a choice needs a line in `src/pkjs/migrate.js`, or people
+  lose what they saved (or see a blank list).
+
 ## Check before showing a preview
 
 Every item lines up on BOTH axes with whatever shares its row or column: tops, bottoms, left and right
@@ -53,10 +60,10 @@ several times (00:00, 01:47, 11:11, 20:08, 23:59) and extreme values. Fix anythi
 then look at a zoomed render. Do not show the user a layout you haven't measured.
 
 Render previews in the black theme below (the dotted dot-matrix clock on black, white bottom bar, blue
-border) by default, varying only what is being compared (e.g. the digit style). Also include the standard themes in previews: the user's watch (bebas, 12h, silver, triangles,
-tab edge, custom colors, ColMinutes 0xAA5555, ColBadge 0xFF0000, weather panel part of the bottom
-bar), the black case default, the black case inverted, and the dotted dot-matrix clock on black
-(DigitStyle matrixdot, CaseColor white for a white bottom bar, custom colors: ColLcd 0x000000,
+border) by default, varying only what is being compared (e.g. the digit style). Also include the standard themes in previews: the user's watch (bebas, 12h, ColorTheme custom,
+BarColor 0xAAAAAA, triangles, EdgeStyle tab, ColTopRight and ColSig 0x000000, ColMinutes 0xAA5555,
+ColBadge 0xFF0000), the black case default, the black case inverted, and the dotted dot-matrix clock on black
+(DigitStyle matrixdot, ColorTheme custom, BarColor 0xFFFFFF, ColLcd 0x000000,
 ColRules 0x0000FF for a blue border, ColSig 0x0000FF for blue divider lines, the text white,
 ColBadge 0xFF0000).
 

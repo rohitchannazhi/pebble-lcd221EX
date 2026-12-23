@@ -6,9 +6,9 @@ that holds today's low, high and feels-like temperatures.
 
 ![LCD 221](docs/watchface.png)
 
-Inverted colors, and the Modern Bold digit style:
+The Dark color theme, and the Modern Bold digit style:
 
-![Inverted colors](docs/watchface-inverted.png) ![Modern Bold digits](docs/watchface-font.png)
+![Dark theme](docs/watchface-inverted.png) ![Modern Bold digits](docs/watchface-font.png)
 
 Version 1.4.0. Pebble Time 2 only (platform `emery`, 200x228 screen). Built and tested with Pebble SDK 4.33.1.
 
@@ -37,7 +37,7 @@ Notes:
 ## Settings
 
 Open the watch face's settings in the Pebble app. Nothing reaches the watch until you tap **Save**.
-**Reset to defaults** (at the top of the page; tap it twice, so a stray tap does nothing) puts every option back to the value below (then tap Save).
+**Reset to defaults** (at the bottom of the page; tap it twice, so a stray tap does nothing) puts every option back to the value below (then tap Save).
 
 A **live preview** stays at the top of the page (by day, and with Night mode on by night too, side by side) and redraws the face with the settings as they are
 now, before Save (tap it to shrink it). It runs the watch face's own drawing code, so it matches
@@ -47,36 +47,37 @@ heart rate and weather are sample values.
 
 | Group | Option | Choices (default first) |
 |---|---|---|
-| Time & date | Time format | **Follow watch** (its 12/24-hour setting), 24-hour, 12-hour |
-| | Leading zero in the hour | On (07:05), Off (`7:05`, like the original). 24-hour format only; not shown while 12-hour is selected |
-| | Leading zero in 12-hour time | Off. On shows 07:05 instead of 7:05. Not shown while 24-hour is selected |
-| | Min / max marks | **Chevrons** (three stacked chevrons fading away from the point: down beside the low, up beside the high; a thermometer beside the feels-like), Triangles (and a small thermometer), LO / HI / FL. Each mark and its number are centred together in their slot (in the segment and dot-matrix styles the digits grow, all three alike, as far as the widest number leaves room; in the font styles they drop a size when a number wouldn't fit), with only the digits the number has (no unlit ones) and a minus only below zero, before the number (above the mark with Triangles, or when a long number leaves no room for it) |
-| Temperature | Temperature unit | **Follow watch** (Fahrenheit when the watch uses imperial units, otherwise Celsius), Celsius, Fahrenheit |
-| Bottom bar | Color | **Black**, Dark gray, Silver, White, Custom color... (a colour picker): the bottom bar, with the low / high / feels-like in it. Its text turns white or black to stay readable on it (with custom colors, your colours, unless one is the bar's very colour). Applies with custom colors too |
-| | Dots | **None**, 25% dots (a lighter shade of the bar colour on a dark bar, a darker one on a light bar) |
-| Appearance | Inverted colors | Off, On (light digits on a dark LCD, like a negative-display watch; the case keeps its color) |
-| | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a light gray case, a white LCD, black text (no unlit segments), red minutes and heart, dark gray lines and window edge, the bottom bar black with white numbers, in the Night digit style: **Same as day** (the day's digit style, except the dotted ones, too faint in these colours: 7-segment instead), or any of the other styles; the day's style comes back at sunrise. Custom colors and Inverted colors apply in the day |
-| | Digit style | Every number on the LCD (the status row keeps its own text). **7-segment** (the LCD look, with unlit segments, and the dot-matrix weekday); Classic Bold (the same with heavier segments, based on DSEG7 Classic Bold); Dotted segments (the segments made of 2x2 dots, with a dot-matrix weekday and day); Hollow segments (outlined segments, with the weekday row in Modern Bold); Modern Bold (square-cut segments, based on DSEG, with the weekday in 14-segment letters); Dotted segments, matrix numbers (the time in dotted segments, the smaller numbers in 5x7 dot-matrix digits like the weekday's letters); Blocky dot matrix (bold blocky 5x7 digits drawn in fine dots, each block 2x2 of them, as in the digitalcuff face's Bold clock; solid blocks where the digits are small); Bebas Neue (a tall condensed font, without unlit segments, for every text and number on the LCD); Teko (a futuristic condensed font, used like Bebas Neue). (Older settings with Angular, Tactical, Orbital or Squared show Bebas Neue; Modern Light shows Modern Bold; Dot matrix shows Dotted segments, matrix numbers.) |
-| | Bottom bar border | **HUD chamfer** (the line over the low / high / feels-like runs from the screen's left edge and ends in a 45° arm down into the divider), Segmented (the same shape in dashes), Ruler ticks (the same shape as a hairline with ticks), Corner brackets (no lines: brackets at the LCD's four corners and at the low / high / feels-like box's). The line stops at the divider, leaving the heart rate open under the time. The battery is part of this border (a plate with its % and ten charge dashes). The LCD window's top and bottom edges follow the same style (Corner brackets leaves just the four corners) |
-| | Window edge | **Match the bottom bar border** (the edge follows the border style, as above), Center tab (the line steps out around the middle, with the LCD reaching into it), Notched (broken in three places, ends bent inward, with the case filling the cut corners). The LCD window edge colour (Use custom colors) colours every edge style |
-| | Chance of rain | On. While rain is possible in the next hour (the higher of this hour's and the next one's chance, from Open-Meteo's hourly forecast, above 0%), a raindrop and the chance (e.g. `40%`) in the status row, after the heart rate |
-| | Screen background | **Plain**, 25% dots (the unlit segments' colour on a quarter of the background's pixels: light gray dots, or dark gray ones with Inverted colors) |
+| Clock & screen | Time format | **Follow watch** (its 12/24-hour setting), 24-hour, 12-hour |
+| | Leading zero in 24-hour time | On (07:05), Off (`7:05`, like the original). Not shown while 12-hour is selected |
+| | Leading zero in 12-hour time | Off, On (07:05). Not shown while 24-hour is selected |
+| | Digit style | Every number on the LCD (the status row keeps its own text). **7-segment** (the LCD look, with unlit segments, and the dot-matrix weekday); Classic Bold (the same with heavier segments, based on DSEG7 Classic Bold); Dotted segments (the segments made of 2x2 dots, with a dot-matrix weekday and day); Hollow segments (outlined segments, with the weekday row in Modern Bold); Modern Bold (square-cut segments, based on DSEG, with the weekday in 14-segment letters); Dotted, matrix numbers (the time in dotted segments, the smaller numbers in 5x7 dot-matrix digits like the weekday's letters); Blocky dot matrix (bold blocky 5x7 digits drawn in fine dots, each block 2x2 of them, as in the digitalcuff face's Bold clock; solid blocks where the digits are small); Bebas Neue (a tall condensed font, without unlit segments, for every text and number on the LCD); Teko (a futuristic condensed font, used like Bebas Neue). (Older settings with Angular, Tactical, Orbital or Squared show Bebas Neue; Modern Light shows Modern Bold; Dot matrix shows Dotted, matrix numbers.) |
 | | Show unlit segments | On, Off |
-| | Backlight color | **System default** (your watch's normal colour), Amber, Warm white, Red, Orange, Yellow, Green, Cyan, Blue, Purple, Pink, **Custom color...** (shows the app's own color picker, the watch's 64 colors) |
-| Custom colors | Use custom colors | Off. When on, every part of the face except the case (which keeps its **Bottom bar color**) takes the color chosen below, and **Inverted colors** is ignored. The pickers start out as the normal black-on-white theme |
-| | Heart rate, rain, PM, Bluetooth | Heart, heart rate, chance of rain, PM, Bluetooth off |
-| | LCD panel | LCD window edge (the lines above and below the LCD, in any Window edge style), LCD background, unlit segments and labels |
-| | Top row | Steps, weekday and day |
-| | Time | Hour digits, colon, minute digits |
-| | Bottom row | Low / high / feels-like with their arrows and FL; bottom bar border; divider lines (between the low / high / feels-like); battery plate; battery charge (the dashes along the border); battery text; temperature (including the degree mark) |
-| Alerts | Vibrate on phone disconnect | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
-| | Vibrate on phone reconnect | Short pulse (same patterns) |
+| | Screen texture | **Plain**, 25% dots (the unlit segments' colour on a quarter of the background's pixels) |
+| Weather | Temperature unit | **Follow watch** (Fahrenheit when the watch uses imperial units, otherwise Celsius), Celsius, Fahrenheit |
+| | Chance of rain | On. While rain is possible in the next hour (the higher of this hour's and the next one's chance, from Open-Meteo's hourly forecast, above 0%), a raindrop and the chance (e.g. `40%`) at the left of the status row |
+| Bottom bar | Border style | **Solid line** (along the top of the low / high / feels-like from the screen's left edge, then a 45° arm down into the divider), Segmented (the same shape in dashes), Ruler ticks (a hairline with ticks), Corner brackets (no line: brackets at the bar's bottom corners). The battery is part of this border (a plate with its % and ten charge dashes) |
+| | Border shape | **Straight**, Stepped (the line steps up 3 px past its middle) |
+| | Low / high / feels-like marks | **Chevrons** (three stacked chevrons fading away from the point: down beside the low, up beside the high; a thermometer beside the feels-like), Triangles (and a small thermometer), LO / HI / FL. Each mark and its number are centred together in their slot (in the segment and dot-matrix styles the digits grow, all three alike, as far as the widest number leaves room; in the font styles they drop a size when a number wouldn't fit), with only the digits the number has (no unlit ones) and a minus only below zero, before the number (above the mark with Triangles, or when a long number leaves no room for it) |
+| | Bar texture | **Plain**, 25% dots (a lighter shade of the bar's colour on a dark bar, a darker one on a light bar) |
+| Colors | Color theme | **Light** (black on white), Dark (white on black), Custom (every colour below) |
+| | Screen | *Custom:* background; unlit segments |
+| | Top row | *Custom:* weekday, date and steps; weather and temperature |
+| | Status row | *Custom:* chance of rain (its pill; the screen's colour for no pill); Bluetooth off; P |
+| | Clock | *Custom:* hours; colon; minutes |
+| | Bottom bar | Background (**black**; in every theme: with Light and Dark its text turns black or white to stay readable). *Custom:* low / high / feels-like; divider lines; border |
+| | Battery | *Custom:* text; plate; charge |
+| | Heart rate | *Custom:* number; heart |
+| | Backlight | **System default** (your watch's normal colour), Amber, Warm white, Red, Orange, Yellow, Green, Cyan, Blue, Purple, Pink, **Custom color...** (shows the app's own color picker, the watch's 64 colors) |
+| Night mode | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a white screen, black text (no unlit segments), red minutes and heart, the bottom bar black with white numbers, instead of the colours above |
+| | Night digit style | **Same as day** (except the dotted styles, too faint in these colours: 7-segment instead), or any of the other styles |
+| Vibration | When the phone disconnects | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
+| | When the phone reconnects | Short pulse (same patterns) |
+
+Settings saved by an earlier version are carried over the next time the phone app runs the face (`src/pkjs/migrate.js`).
 
 Custom colors: the watch has 64 colors (four levels per channel), so a picked color is rounded to the nearest one. Unlit segments and dots are drawn as a sparse dither of their color (sparser on a dark LCD), so they look paler than the swatch: pick a stronger color for a stronger ghost. The fonts' anti-aliased edges are blended between each text's color and the LCD background, so they stay smooth with any combination. A digit or label with the same color as the LCD background is simply invisible.
 
-There is no vibration during Quiet Time. When the two top-bezel texts are both long, the right
-text takes the width it needs and the left one gets the rest: both drop to the smaller size if
-the left one doesn't fit, and it is cut with "..." if it still doesn't.
+There is no vibration during Quiet Time.
 
 ## Building and installing
 
@@ -186,7 +187,7 @@ vibrations, the backlight colours, live heart rate, and every control on the set
   font (Gothic) instead.
 - Colours come from one place, `apply_theme()`, which fills `s_col[]` with one colour per component
   (`ColorId`: `COL_CASE`, `COL_HOURS`, `COL_BT`, ...). Without custom colours that is the normal (black on
-  white) or inverted (white on black) theme, with the case black, silver or a custom colour. With "Use custom colors" it is
+  white) or dark (white on black) theme, with the bottom bar in its own colour. With the Custom theme it is
   whatever the settings page sent (`ColorSettings`, saved under its own persistent key, `COLORS_KEY`, so
   the layout of `Settings` did not change and nobody's saved settings are reset). Drawing functions take the
   colour of their component; the fonts' anti-aliasing shades are mixed from it and the LCD colour (`mix_color()`).

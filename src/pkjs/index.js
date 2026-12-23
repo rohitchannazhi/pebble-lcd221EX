@@ -8,6 +8,11 @@
 var Clay = require('pebble-clay');
 var clayConfig = require('./config');
 var customClay = require('./custom-clay');
+// Settings saved by an earlier version of the page: carried over before it opens.
+try {
+  var saved = JSON.parse(localStorage.getItem('clay-settings'));
+  if (saved) localStorage.setItem('clay-settings', JSON.stringify(require('./migrate')(saved)));
+} catch (e) { /* nothing saved, or storage unavailable */ }
 // The live preview on the settings page runs the face's own code (see tools/preview).
 var clay = new Clay(clayConfig, customClay, { userData: { preview: require('./preview-data') } });
 
