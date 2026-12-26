@@ -51,7 +51,8 @@ FONTS = {
     "chakrapetch": ("chakrapetch", None),      # the bezels' font
     "barlow": ("barlowsemicondensed", None),    # the indicator labels' (BEZEL_GROUPS)
 }
-OUTPUT = ["bebas", "teko"]  # the digit style fonts, in RESOURCE_ID order (package.json)
+OUTPUT = ["bebas", "teko", "technical"]  # the digit style fonts, in RESOURCE_ID order (package.json)
+DRAWN = "technical"  # (not a font file: drawn here, see strokes())
 # The small indicator labels: condensed letters are hard to read at 10 px, so they all come
 # from Oxanium.
 LABEL_FONT = {name: "oxanium" for name in OUTPUT}
@@ -105,7 +106,7 @@ def render_group(path, axes, chars, ref, height, fits, below=False):
         pad = SUPER * 8
         img = Image.new("L", (int(adv) + 2 * pad, h_all * SUPER), 0)
         ImageDraw.Draw(img).text((pad, h * SUPER), ch, font=font, fill=255, anchor="ls")
-        if ch == ":" and height == 70:
+        if ch == ":" and height == GROUPS[0][3]:
             # A clock's colon is centred on the digits, not sitting on the baseline.
             box = img.getbbox()
             if box:
@@ -131,10 +132,96 @@ def render_group(path, axes, chars, ref, height, fits, below=False):
     return h_all, glyphs
 
 
+# The Technical style: our own digits and capitals, one stroke weight throughout, with cut corners and
+# rounded ends, a slashed 0 and a wide foot on the 1. (For each group: the glyphs' width, the
+# stroke, and the room between glyphs, in pixels; their height is the group's. The weekday's digits are
+# for what doesn't fit in the larger ones, such as a heart rate over 99.)
+STROKES = {"time": (37, 8, 6), "weekday": (16, 3, 3), "digits": (9, 3, 2), "date": (11, 3, 2), "range": (13, 3, 2)}
+
+
+def strokes(ch, x, y, c, px):
+    """The centre lines of `ch` in a box x by y (y down), its corners cut by c. Straight strokes inside
+    the box start on whole pixels (px), so that they are drawn sharp."""
+    snap = lambda v: round(v / px) * px
+    m, a = snap(0.47 * y), 0.16 * y      # the middle; how far the open ends of 2, 3, 5 hang down
+    half, stem, bar, low = snap(0.5 * x), snap(0.74 * x), snap(0.68 * y), snap(0.6 * y)
+    top = [(0, a), (0, c), (c, 0), (x - c, 0), (x, c)]
+    bowl = [(x - c, m), (x, m + c), (x, y - c), (x - c, y), (c, y), (0, y - c)]
+    ring = [(c, 0), (x - c, 0), (x, c), (x, y - c), (x - c, y), (c, y), (0, y - c), (0, c), (c, 0)]
+    waist = snap(0.43 * y)               # the top of the bowl of 6
+    six = [[(0.62 * x, 0), (0, 0.54 * y), (0, y - c), (c, y), (x - c, y), (x, y - c), (x, waist + c),
+            (x - c, waist), (0.15 * x, waist)]]
+    n = 0.55 * c                         # the waist of 3 and 8, and the foot of 2: cut less
+    return {
+        "0": [ring, [(0, 0.72 * y), (x, 0.28 * y)]],
+        "1": [[(0.04 * x, 0), (half, 0), (half, y)], [(0, y), (x, y)]],
+        "2": [top + [(x, 0.32 * y), (x - 0.7 * c, 0.42 * y), (0.7 * c, 0.6 * y), (0, 0.7 * y), (0, y), (x, y)]],
+        "3": [top + [(x, m - n), (x - n, m), (x, m + n), (x, y - c), (x - c, y), (c, y), (0, y - c), (0, y - a)],
+              [(0.32 * x, m), (x - n, m)]],
+        "4": [[(0.55 * x, 0), (0, bar), (x, bar)], [(stem, 0.42 * y), (stem, y)]],
+        "5": [[(x, 0), (0, 0), (0, m)] + bowl + [(0, y - a)]],
+        "6": six,
+        "7": [[(0, 0), (x, 0), (x, 0.24 * y), (snap(0.45 * x), 0.76 * y), (snap(0.45 * x), y)]],
+        "8": [[(c, 0), (x - c, 0), (x, c), (x, m - n), (x - n, m), (n, m), (0, m - n), (0, c), (c, 0)],
+              [(n, m), (0, m + n), (0, y - c), (c, y), (x - c, y), (x, y - c), (x, m + n), (x - n, m)]],
+        "9": [[(x - px, y - py) for px, py in line] for line in six],
+        "-": [[(0.1 * x, m), (0.9 * x, m)]],
+        "A": [[(0, y), (0, c), (c, 0), (x - c, 0), (x, c), (x, y)], [(0, low), (x, low)]],
+        "D": [[(0, 0), (x - c, 0), (x, c), (x, y - c), (x - c, y), (0, y), (0, 0)]],
+        "E": [[(x, 0), (0, 0), (0, y), (x, y)], [(0, m), (0.8 * x, m)]],
+        "F": [[(x, 0), (0, 0), (0, y)], [(0, m), (0.8 * x, m)]],
+        "H": [[(0, 0), (0, y)], [(x, 0), (x, y)], [(0, m), (x, m)]],
+        "I": [[(0.1 * x, 0), (0.9 * x, 0)], [(0.1 * x, y), (0.9 * x, y)], [(half, 0), (half, y)]],
+        "M": [[(0, y), (0, 0), (0.5 * x, 0.42 * y), (x, 0), (x, y)]],
+        "N": [[(0, y), (0, 0), (x, y), (x, 0)]],
+        "O": [ring],
+        "R": [[(0, y), (0, 0), (x - c, 0), (x, c), (x, m - c + 0.06 * y), (x - c, m + 0.06 * y), (0, m + 0.06 * y)],
+              [(0.45 * x, m + 0.06 * y), (x, y)]],
+        "S": [[(x, a), (x, c), (x - c, 0), (c, 0), (0, c), (0, m - c), (c, m)] + bowl + [(0, y - a)]],
+        "T": [[(0, 0), (x, 0)], [(half, 0), (half, y)]],
+        "U": [[(0, 0), (0, y - c), (c, y), (x - c, y), (x, y - c), (x, 0)]],
+        "W": [[(0, 0), (0, y), (0.5 * x, 0.58 * y), (x, y), (x, 0)]],
+    }[ch]
+
+
+def render_drawn(group, chars, height):
+    glyphs = []
+    for ch in chars:
+        width, weight, gap = STROKES["digits" if group == "weekday" and ch.isdigit() else group]
+        k, r = 8, weight * 4             # drawn 8 times as large; r: half a stroke there
+        w = round(weight * 1.25) if ch == ":" else width
+        img = Image.new("L", (w * k, height * k), 0)
+        pen = ImageDraw.Draw(img)
+        if ch == ":":                    # two square dots, their corners rounded, centred on the digits
+            for at in (0.3, 0.7):
+                cy = round(height * at - w / 2) * k
+                pen.rounded_rectangle((0, cy, w * k - 1, cy + w * k - 1), radius=w * k // 4, fill=255)
+        else:
+            x, y = (width - weight) * k, (height - weight) * k
+            for line in strokes(ch, x, y, min(0.1 * y, 0.25 * x), k):
+                pts = [(px + r, py + r) for px, py in line]
+                pen.line(pts, fill=255, width=2 * r)
+                for px, py in pts:
+                    pen.ellipse((px - r, py - r, px + r - 1, py + r - 1), fill=255)
+        small = img.reduce(k)
+        levels = [min(3, (v + 42) // 85) for v in small.tobytes()]
+        rows = b""
+        for yy in range(height):
+            row = bytearray((w * 2 + 7) // 8)
+            for xx in range(w):
+                row[xx >> 2] |= levels[yy * w + xx] << (6 - 2 * (xx & 3))
+            rows += bytes(row)
+        glyphs.append((ch, w, w + gap, gap // 2, rows))
+    return height, glyphs
+
+
 def build(name, paths):
     groups = []
     for group, chars, ref, height, fits in GROUPS:
         src = LABEL_FONT.get(name, name) if group == "label" else name
+        if src == DRAWN:
+            groups.append(render_drawn(group, chars, height))
+            continue
         h, glyphs = render_group(paths[src], FONTS[src][1], chars, ref, height, fits)
         for ch, donor in CHAR_FONT.get(name, {}).items():
             if ch not in chars:

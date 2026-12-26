@@ -57,7 +57,8 @@ module.exports = [
           { "label": "Modern Bold", "value": "bold" },
           { "label": "Blocky dot matrix", "value": "blocky" },
           { "label": "Bebas Neue", "value": "bebas" },
-          { "label": "Teko", "value": "teko" }
+          { "label": "Teko", "value": "teko" },
+          { "label": "Technical", "value": "technical" }
         ]
       },
       {
@@ -218,7 +219,8 @@ module.exports = [
           { "label": "Hollow segments", "value": "hollow" },
           { "label": "Modern Bold", "value": "bold" },
           { "label": "Bebas Neue", "value": "bebas" },
-          { "label": "Teko", "value": "teko" }
+          { "label": "Teko", "value": "teko" },
+          { "label": "Technical", "value": "technical" }
         ]
       }
     ]

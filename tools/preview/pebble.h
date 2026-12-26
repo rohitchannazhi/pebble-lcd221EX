@@ -105,7 +105,8 @@ size_t resource_size(ResHandle);
 size_t resource_load(ResHandle, uint8_t *, size_t);
 #define RESOURCE_ID_FONT_BEBAS 1
 #define RESOURCE_ID_FONT_TEKO 2
-#define RESOURCE_ID_FONT_BEZEL 3
+#define RESOURCE_ID_FONT_TECHNICAL 3
+#define RESOURCE_ID_FONT_BEZEL 4
 void graphics_draw_rect(GContext*, GRect);
 
 // The message keys (keys.h is made by build.sh from the names main.c uses).

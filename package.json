@@ -79,6 +79,7 @@
         },
         { "type": "raw", "name": "FONT_BEBAS", "file": "fonts/bebas.bin" },
         { "type": "raw", "name": "FONT_TEKO", "file": "fonts/teko.bin" },
+        { "type": "raw", "name": "FONT_TECHNICAL", "file": "fonts/technical.bin" },
         { "type": "raw", "name": "FONT_BEZEL", "file": "fonts/bezel.bin" }
       ]
     }

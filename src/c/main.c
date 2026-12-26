@@ -47,7 +47,8 @@ enum { FORMAT_AUTO = 0, FORMAT_24H = 1, FORMAT_12H = 2 };
 enum { UNIT_AUTO = 0, UNIT_C = 1, UNIT_F = 2 };
 
 // Digit styles: the 7-segment digits, or a font for every text and number on the LCD.
-// Digit styles (the values are saved). All but the pre-rendered fonts (DIGITS_BEBAS, DIGITS_TEKO) are
+// Digit styles (the values are saved). All but the pre-rendered fonts (DIGITS_BEBAS, DIGITS_TEKO,
+// DIGITS_TECHNICAL) are
 // drawn by the code: 7-segment digits whose segments are solid, dotted or hollow, in the
 // 7-Segment font's shapes or the Modern and Classic Bold ones (segments_dseg.h); or dot-matrix
 // digits like the weekday's letters (DIGITS_MATRIX_DOTTED: with the time in dotted segments).
@@ -55,7 +56,7 @@ enum { UNIT_AUTO = 0, UNIT_C = 1, UNIT_F = 2 };
 enum { DIGITS_SEGMENT = 0, DIGITS_DOTTED = 1, DIGITS_HOLLOW = 2, DIGITS_ICEBERG = 3, DIGITS_MODERN_LIGHT = 4,
        DIGITS_MATRIX = 5, DIGITS_MATRIX_DOTTED = 6, DIGITS_MODERN_BOLD = 7, DIGITS_CLASSIC_BOLD = 8,
        DIGITS_BEBAS = 9, DIGITS_QUANTICO = 10, DIGITS_TEKO = 11, DIGITS_ORBITRON = 12, DIGITS_SQUADA = 13,
-       DIGITS_BLOCKY = 14, DIGITS_COUNT };
+       DIGITS_BLOCKY = 14, DIGITS_TECHNICAL = 15, DIGITS_COUNT };
 // (Retired styles, kept as values so saved settings read: Angular, Tactical, Orbital and Squared show as
 // Bebas Neue, Modern Light as Modern Bold, Dot matrix as Dot matrix with the dotted clock.)
 static uint8_t current_style(int st) {
@@ -708,6 +709,7 @@ static void load_digit_font(void) {
   switch (s_font_style) {
     case DIGITS_BEBAS: id = RESOURCE_ID_FONT_BEBAS; break;
     case DIGITS_TEKO: id = RESOURCE_ID_FONT_TEKO; break;
+    case DIGITS_TECHNICAL: id = RESOURCE_ID_FONT_TECHNICAL; break;
     default: return;
   }
   s_font = load_font(id, FG_COUNT);
@@ -1399,12 +1401,15 @@ static int range_digit_w(int lo, int hi, int feels, bool valid, bool feels_valid
 }
 static int range_digit_h(int w) { return 2 * w + 2; }  // (13 px wide: 28 tall)
 
-// In a font: the range size, or the date's (a little smaller) when a number wouldn't fit its slot.
+// In a font: the range size, or the date's (a little smaller) when a number wouldn't fit its slot, or the
+// weekday's from 100 degrees (its digits are the narrowest; it has no "--").
 static FontGroup range_group(int lo, int hi, int feels, bool valid, bool feels_valid) {
   const bool fit = range_fits(range_layout(lo, valid, RANGE_LOW, 0, FG_RANGE)) &&
                    range_fits(range_layout(hi, valid, RANGE_HIGH, 0, FG_RANGE)) &&
                    range_fits(range_layout(feels, feels_valid, RANGE_FEELS, 0, FG_RANGE));
-  return fit ? FG_RANGE : FG_DATE;
+  if (fit) return FG_RANGE;
+  const int most = abs(display_temp(hi)) > abs(display_temp(feels)) ? abs(display_temp(hi)) : abs(display_temp(feels));
+  return valid && feels_valid && (most >= 100 || abs(display_temp(lo)) >= 100) ? FG_WEEKDAY : FG_DATE;
 }
 
 static void draw_range_value(int x, int t10, bool valid, int kind, int w, FontGroup g, GColor ink) {
@@ -2409,7 +2414,7 @@ static uint8_t parse_digit_style(const char *name) {
     { "light", DIGITS_MODERN_LIGHT }, { "bold", DIGITS_MODERN_BOLD }, { "matrix", DIGITS_MATRIX },
     { "matrixdot", DIGITS_MATRIX_DOTTED }, { "classicbold", DIGITS_CLASSIC_BOLD }, { "bebas", DIGITS_BEBAS },
     { "quantico", DIGITS_QUANTICO }, { "teko", DIGITS_TEKO }, { "orbitron", DIGITS_ORBITRON }, { "squada", DIGITS_SQUADA },
-    { "blocky", DIGITS_BLOCKY },
+    { "blocky", DIGITS_BLOCKY }, { "technical", DIGITS_TECHNICAL },
   };
   for (unsigned i = 0; i < ARRAY_LENGTH(STYLES); i++) {
     if (strcmp(name, STYLES[i].name) == 0) return current_style(STYLES[i].style);

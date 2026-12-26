@@ -55,7 +55,7 @@ top row tops (`top-row.js`), icon gaps (`icon-gaps.js`), clock room (`clock-room
 row gaps (`status-row.js`), battery plate (`battery-plate.js`), charge dashes (`charge-dashes.js`), heart
 rate (`heart-rate.js`), clock gaps (`clock-gaps.js`).
 
-Run the checks in `tools/check` (see its README) across all 9 digit styles (Blocky included), 12 and 24 hour,
+Run the checks in `tools/check` (see its README) across all 10 digit styles (Blocky included), 12 and 24 hour,
 several times (00:00, 01:47, 11:11, 20:08, 23:59) and extreme values. Fix anything they flag,
 then look at a zoomed render. Do not show the user a layout you haven't measured.
 
