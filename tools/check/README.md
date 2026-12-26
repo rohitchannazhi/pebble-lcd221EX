@@ -10,7 +10,8 @@ Node scripts (Playwright's Chromium) that render the face through the WebAssembl
 
 `SPEC.json` is a list of
 `{ "label", "time": {now, y, mon, mday, wday, yday, h, m, s}, "weather": [t, lo, hi], "feels",
-"rain", "steps", "battery", "hr" (heart rate; -1: no reading), "bt" (0: Bluetooth off),
+"rain", "steps", "battery", "hr" (heart rate; -1: no reading), "bt" (0: Bluetooth off), "night" (1, with NightMode 1:
+after sunset),
 "settings": { ...messageKey: value } }`. Settings start from the settings page's defaults
 (`src/pkjs/config.js`).
 

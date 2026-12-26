@@ -206,7 +206,7 @@ module.exports = [
       {
         "type": "toggle", "messageKey": "NightMode", "label": "Night mode",
         "defaultValue": false,
-        "description": "From sunset to sunrise: its own colors, black on white with red minutes and heart, instead of the ones above."
+        "description": "From sunset to sunrise: its own colors, black on white with red minutes and heart and a blue battery, instead of the ones above."
       },
       {
         "type": "select", "messageKey": "NightDigits", "label": "Night digit style", "defaultValue": "day",

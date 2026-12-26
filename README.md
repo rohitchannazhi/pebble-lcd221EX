@@ -68,7 +68,7 @@ heart rate and weather are sample values.
 | | Battery | *Custom:* text; plate; charge |
 | | Heart rate | *Custom:* number; heart |
 | | Backlight | **System default** (your watch's normal colour), Amber, Warm white, Red, Orange, Yellow, Green, Cyan, Blue, Purple, Pink, **Custom color...** (shows the app's own color picker, the watch's 64 colors) |
-| Night mode | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a white screen, black text (no unlit segments), red minutes and heart, the bottom bar black with white numbers, instead of the colours above |
+| Night mode | Night mode | Off. When on, from sunset to sunrise (the times come with the weather; until they do, it stays the day theme): a white screen, black text (no unlit segments), red minutes and heart, the bottom bar black with white numbers, the battery's plate blue with white text and its charge light blue, instead of the colours above |
 | | Night digit style | **Same as day** (except the dotted styles, too faint in these colours: 7-segment instead), or any of the other styles |
 | Vibration | When the phone disconnects | Double pulse (None, Short, Long, Double, Triple, Heartbeat, SOS) |
 | | When the phone reconnects | Short pulse (same patterns) |

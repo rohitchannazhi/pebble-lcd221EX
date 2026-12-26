@@ -878,8 +878,8 @@ static bool night_now(void) {
   return s_settings.night_mode && sun_is_down(time(NULL), &night) && night;
 }
 
-// The night colours: black on a white LCD (the unlit segments white too, so not shown) in a light
-// gray case, with red minutes and heart, and dark gray lines and window edge.
+// The night colours: black on a white LCD (the unlit segments white too, so not shown), a black bottom
+// bar with a dark gray border (bar_bg), red minutes and heart, and a blue battery.
 static void use_night_colors(void) {
   for (int i = 0; i < COL_COUNT; i++) s_col[i] = GColorBlack;
   s_col[COL_CASE] = GColorLightGray;
@@ -888,6 +888,10 @@ static void use_night_colors(void) {
   s_col[COL_UNLIT] = GColorWhite;  // no unlit segments or faint labels at night
   s_col[COL_BADGE] = GColorFromHEX(0xFF0000);
   s_col[COL_RULES] = GColorDarkGray;
+  // The battery: a blue plate with white text, and a light blue charge.
+  s_col[COL_CHG] = GColorFromHEX(0x0000FF);
+  s_col[COL_FRAME] = GColorFromHEX(0x55AAFF);
+  s_col[COL_DATE] = GColorWhite;
 }
 
 static void apply_theme(void) {
@@ -1551,9 +1555,9 @@ static bool in_round_rect(int px, int py, int x, int y, int w, int h, int r);
 static void draw_charge_border(void) {
   const int pct = s_battery.charge_percent, cap = BEZEL_CAP[BG_NORMAL];
   const int y0 = ROW3_LINE_Y, xd = ROW3_DIV_X, arm = 12;
-  // The plate: with custom colours its own (Battery plate), unless that wouldn't show on the screen or
+  // The plate: with custom colours (or the night ones) its own (Battery plate), unless that wouldn't show on the screen or
   // the bar; else the border's.
-  const bool own = s_colors.enabled && !s_night;
+  const bool own = s_colors.enabled || s_night;
   const GColor oc = s_col[COL_CHG];
   const GColor c = own && oc.argb != s_lcd.argb && oc.argb != bar_bg().argb ? oc : s_col[COL_RULES];
   char text[6];
@@ -1583,7 +1587,7 @@ static void draw_charge_border(void) {
   for (int y = pt; y <= pb; y++)
     for (int x = px0; x <= px1; x++)
       if (in_round_rect(x, y, px0, pt, px1 - px0 + 1, ph, 2)) fill(x, y, 1, 1, c, false);
-  // Its label: with custom colours its own (Battery text) unless that's the plate's; else the screen's
+  // Its label: with custom colours (or the night ones) its own (Battery text) unless that's the plate's; else the screen's
   // colour where that reads on the plate, else black or white.
   const GColor tc = own && s_col[COL_DATE].argb != c.argb ? s_col[COL_DATE]
       : is_dark(c) != is_dark(s_lcd) ? s_lcd : is_dark(c) ? GColorWhite : GColorBlack;
@@ -1591,7 +1595,7 @@ static void draw_charge_border(void) {
   // A charged dash is the border 4 px thick (1 px more on either side; 3 px, centred, on a Ruler hairline); the rest stays as it is.
   const int n = (pct + 5) / 10, gx1 = px1 + 1 + 4;
   const int L1 = xd - arm - gx1, K = L1 + arm + (ye - (y0 + arm) + 1);
-  // The charge: with custom colours its own (Battery charge, in the old COL_FRAME's slot), unless that
+  // The charge: with custom colours (or the night ones) its own (Battery charge, in the old COL_FRAME's slot), unless that
   // wouldn't show on the screen or the bar; else the border's.
   const GColor oi = s_col[COL_FRAME];
   const GColor ink = own && oi.argb != s_lcd.argb && oi.argb != bar_bg().argb ? oi : s_col[COL_RULES];

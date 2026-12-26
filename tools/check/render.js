@@ -43,6 +43,7 @@ function render(spec, settings){
   if(spec.feels!==undefined&&api.preview_feels)api.preview_feels(spec.feels);
   if(spec.rain!==undefined)api.preview_rain(spec.rain);
   if(spec.condition)api.preview_condition(spec.condition);
+  if(spec.night&&api.preview_sun){var n=spec.time.now;[n+3600,n-3600,n+90000,n+82800].forEach(function(v,i){api.preview_sun(i,v);});}
   if(spec.hr!==undefined&&api.preview_hr)api.preview_hr(spec.hr);
   if(spec.bt!==undefined&&api.preview_bt)api.preview_bt(spec.bt);
   api.preview_begin();
