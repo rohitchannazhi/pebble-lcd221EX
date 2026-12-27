@@ -350,6 +350,14 @@ __attribute__((export_name("preview_weather"))) void preview_weather(int temp, i
   s_weather.temp_max = temp_max;
 }
 
+// The reading taken `age` seconds ago, with a low and high for the next day (after preview_init()).
+__attribute__((export_name("preview_next"))) void preview_next(int age, int next_min, int next_max) {
+  s_weather.updated -= age;
+  s_weather.next_min = next_min;
+  s_weather.next_max = next_max;
+  s_weather.has_next = 1;
+}
+
 // The page's local time; `is_24h` stands in for the watch's own 12/24-hour setting.
 __attribute__((export_name("preview_time"))) void preview_time(
     double now, int year, int mon, int mday, int wday, int yday, int hour, int min, int sec, int dst,

@@ -23,6 +23,8 @@
       "TempMin",
       "FeelsLike",
       "TempMax",
+      "TempMin2",
+      "TempMax2",
       "Condition",
       "Sunrise",
       "Sunset",

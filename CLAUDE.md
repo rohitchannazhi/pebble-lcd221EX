@@ -17,10 +17,11 @@ Every element must line up with its neighbours, every time, without being asked:
 
 ### Layout (the only one: the low / high / feels-like in the bottom bar, a status row under the weekday)
 
-- Left edge: weekday, the status row's first item and the time's first digit box all start at x 4.
-- Right edge (x 197): the temperature's degree mark, the heart and the heart rate (three digits; one
-  or two are centred by their solid ink, within 1 px, in x 163 to 197).
-- The time spans x 4 to 195 (4 px from each edge of the screen; its digit boxes 37 x 78, a font's
+- Left edge: weekday, the status row's first item and the time's first digit box all start at x 6
+  (SIDE_MARGIN; a font's weekday by its first letter's ink).
+- Right edge (x 193, the same 6 px margin): the temperature's degree mark, the heart and the heart rate (three digits; one
+  or two are centred by their solid ink, within 1 px, in x 162 to 193; three may start at x 159).
+- The time spans x 6 to 193 (6 px from each edge of the screen; its digit boxes 37 x 78, a font's
   digits 74 px tall), between the status row's pills and the battery plate: 6 px above and 7 below
   in the segment styles (the plate can't go lower: it keeps 5 px over the low / high / feels-like). The P pill (status row, 12-hour time after noon) ends on the
   time's measured right edge.

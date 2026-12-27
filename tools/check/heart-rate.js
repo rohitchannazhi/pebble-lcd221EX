@@ -1,6 +1,6 @@
 // The heart rate in the bottom bar's right box: the heart's and the digits' boxes, heart to digits (4), the
-// least gap to the border, clock, steps or P (>= 4), and the status row's P against the time's right edge.
-// Digits must stay within x 162..197. Spec: CustomColors 1, ColBadge 0x00FFFF (heart), ColHeart 0xFF8800
+// least gap to the border, clock, steps or P (>= 4; 3 with three digits), and the status row's P against the time's right edge.
+// Digits must stay within x 159..193. Spec: CustomColors 1, ColBadge 0x00FFFF (heart), ColHeart 0xFF8800
 // (digits), ColPm 0xFFFF00, ColWeekday 0x00FF00, ColHours 0x0000FF, ColMinutes 0xFF00FF, ColColon 0xFF0000,
 // ColRules 0xAA55FF; "hr" in the spec sets the reading (-1: none). Usage: node heart-rate.js RAW.json
 const {chromium}=require('playwright');const fs=require('fs');

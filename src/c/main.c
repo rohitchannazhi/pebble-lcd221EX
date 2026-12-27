@@ -136,6 +136,8 @@ typedef struct {
   uint8_t rain;                // the chance of rain in the next hour (percent) + 1; 0: not known
   uint8_t has_feels;           // 1: feels came with the last reading
   int16_t feels;               // the feels-like temperature, tenths of a degree Celsius
+  int16_t next_min, next_max;  // tomorrow's low and high, shown from midnight until the next reading
+  uint8_t has_next;            // 1: they came with the last reading
 } Weather;
 
 // The weather layout's pictures (sent by the phone as "Condition", from Open-Meteo's weather code).
@@ -518,10 +520,11 @@ static void draw_matrix(int x, int y, const char *bits, int cols, int rows, int 
   }
 }
 
-// Day-of-week text: 5x5 letters with 3x5 dots on a 4x6 grid, 22px apart, leaving room for the
+// Day-of-week text: 5x5 letters with 3x5 dots on a 4x6 grid, 22px apart (day_pitch), leaving room for the
 // day of the month after them.
+static int day_pitch(void);
 static void draw_day(int x, int y, const char *text, GColor ink) {
-  for (int i = 0; text[i]; i++) draw_matrix(x + i * 22, y, day_glyph(text[i]), 5, 5, 4, 6, 3, 5, ink);
+  for (int i = 0; text[i]; i++) draw_matrix(x + i * day_pitch(), y, day_glyph(text[i]), 5, 5, 4, 6, 3, 5, ink);
 }
 
 // The "Dot matrix" digit style: 5x7 digits (the classic dot-matrix display's) for the numbers,
@@ -822,12 +825,21 @@ static bool weather_valid(void) {
   return s_weather.updated != 0 && time(NULL) - s_weather.updated <= WEATHER_MAX_AGE;
 }
 
-// Today's high and low: from a valid reading taken on the current day (they belong to the day
-// they were fetched for, so they turn to "--" at midnight until the next reading).
+// Today's low and high, from a valid reading: its own day's, or after midnight those it had for the
+// next day (they belong to the day they are for). False if there are none.
+static bool range_today(int *lo, int *hi) {
+  if (!weather_valid()) return false;
+  const time_t day = s_weather.updated, next = day + 24 * 60 * 60;
+  if (localtime(&day)->tm_yday == s_now.tm_yday) {
+    *lo = s_weather.temp_min, *hi = s_weather.temp_max;
+    return s_weather.has_range;
+  }
+  *lo = s_weather.next_min, *hi = s_weather.next_max;
+  return s_weather.has_next && localtime(&next)->tm_yday == s_now.tm_yday;
+}
 static bool range_valid(void) {
-  if (!weather_valid() || !s_weather.has_range) return false;
-  const time_t updated = s_weather.updated;
-  return localtime(&updated)->tm_yday == s_now.tm_yday;
+  int lo, hi;
+  return range_today(&lo, &hi);
 }
 
 static void update_heart_rate(void) {
@@ -974,10 +986,10 @@ _Static_assert(LCD_Y + LCD_H + 2 + BEZEL_H == PBL_DISPLAY_HEIGHT, "the LCD and t
 #define TIME_W 37
 #define TIME_H 78
 _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, not dotted or hollow");
-// The steps column, left of the time (with no bottom bar, the steps are right of it instead: the
-// time starts at the weekday's and the heart's left edge).
-#define STEPS_W 2
-#define TIME_RIGHT (LCD_X + LCD_W - 4)  // the time's right edge (its last digit box's, exclusive): 4 px from the screen's edge, as on the left
+// The room kept free at the screen's left and right edges: the weekday, the status row, the time, the
+// low, the temperature, the heart and the heart rate all end on it.
+#define SIDE_MARGIN 6
+#define TIME_RIGHT (LCD_X + LCD_W - SIDE_MARGIN)  // the time's right edge (its last digit box's, exclusive)
 
 // Row 3: today's low and high (left) and the indicators (right), under a 2px rule.
 #define ROW3_LINE_Y (138 + BAR_GAIN)
@@ -985,9 +997,9 @@ _Static_assert(TIME_H <= MASK_H, "taller digits than the mask are drawn solid, n
 // the time, the heart rate after it; the steps scale at the right, its right edge (inclusive) level
 // with the status row's last item's.
 #define STATUS_MID (BOX_TOP + WX_H + 12)  // (6 px under the weekday row)
-#define STATUS_LEFT 4  // (the weekday's left edge)
-#define STEPS_COL_RIGHT (LCD_X + LCD_W - 3)
-#define ROW3_DIV_X 155  // vertical divider between the low / high / feels-like box and the indicators' box
+#define STATUS_LEFT SIDE_MARGIN  // (the weekday's left edge)
+#define STEPS_COL_RIGHT (TIME_RIGHT - 1)  // (inclusive)
+#define ROW3_DIV_X 154  // vertical divider between the low / high / feels-like box and the indicators' box
 
 
 static const char *const DAYS[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
@@ -1066,10 +1078,8 @@ static void steps_text(char *text, size_t n) {
   else snprintf(text, n, "--");
 }
 
-// The top-left corner: the day's step count on its side, reading up, as tall as the top row; the
-// weekday comes after it. Under it, down the left of the time, a narrow scale filling up towards
-// the day's goal (a tick every tenth, longer at half and at the goal).
-static int weekday_x(void) { return 4; }
+// The weekday's left edge.
+static int weekday_x(void) { return SIDE_MARGIN; }
 
 static int s_temp_ink_bottom = -1, s_temp_ink_top = -1;  // the temperature's ink's bottom row as last drawn, or -1
 // The time's top and bottom rows, steady whatever the digits (the steps scale's brackets line up
@@ -1092,8 +1102,8 @@ static void draw_time(void) {
   }
   const int ty = TIME_Y, tw = TIME_W, th = TIME_H;
   // Digit boxes (left edges) and the colon, spread like the original's.
-  const int X[4] = { STEPS_W + 2, STEPS_W + 45, STEPS_W + 111, TIME_RIGHT - TIME_W };
-  const int colon_x = STEPS_W + 93;
+  const int X[4] = { SIDE_MARGIN, 48, 112, TIME_RIGHT - TIME_W };
+  const int colon_x = 94;
   enum { FONT_TIME_DX = 0 };
   // (PM is on the bottom bezel, beside BT.)
   const bool zero12 = !is24 && s_settings.pm_in_box;
@@ -1183,6 +1193,19 @@ static int font_weekday_base(void) {
 
 static int top_temp_start(void);
 
+// The weekday's dotted letters' distance: 22, or 21 when the day of the month in dots would leave too
+// little room for the weather picture (a wide temperature, such as 104 in the blocky digits).
+static int day_pitch(void) {
+  return matrix_row() && top_temp_start() - 36 < 105 + weekday_x() - 6 ? 21 : 22;
+}
+
+// Where the weekday is drawn in a font: its first letter's ink (not its side bearing) starts at weekday_x().
+static int font_weekday_x(void) {
+  const uint8_t *e = font_glyph(FG_WEEKDAY, DAYS[s_now.tm_wday][0]);
+  int l, r;
+  return weekday_x() - (e && glyph_ink(FG_WEEKDAY, e, &l, &r) ? (int8_t)e[3] + l : 2);
+}
+
 // The day of the month after the weekday, e.g. "MON 05": wide (bigger digits, further from the
 // weekday) when that leaves room for the weather picture before the temperature, else narrower.
 // Returns its right edge.
@@ -1193,7 +1216,7 @@ static int month_day(bool draw) {
   const int dx = weekday_x() - 6;  // (the positions below are for a weekday starting at 6)
   if (font_active()) {  // the date font (a size bigger), or the weekday's
     char text[3] = { '0' + d / 10, '0' + d % 10, 0 };
-    const int x0 = weekday_x() + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]);
+    const int x0 = font_weekday_x() + 2 + font_text_width(FG_WEEKDAY, DAYS[s_now.tm_wday]);
     const bool wide = x0 + 8 + font_text_width(FG_DATE, text) <= room;
     const FontGroup g = wide ? FG_DATE : FG_WEEKDAY;
     const int x = x0 + (wide ? 8 : 6);
@@ -1209,8 +1232,13 @@ static int month_day(bool draw) {
     return x + 36;
   }
   if (matrix_row()) {  // 5x5 dots, as wide as the weekday letters' (or a little narrower)
-    const bool wide = 119 + dx <= room;
-    const int x = (wide ? 78 : 77) + dx, px = wide ? 4 : 3, pitch = wide ? 21 : 17;
+    // (Narrower, it moves up to 3 px closer to the weekday to keep the picture clear; with the widest
+    // temperatures the weekday's letters are closer too: day_pitch.)
+    const bool wide = 119 + dx <= room, compact = day_pitch() < 22;
+    int x = wide ? 78 + dx : room - 31;
+    if (!wide && x > 77 + dx) x = 77 + dx;
+    if (compact) x = 72 + dx;
+    const int px = wide ? 4 : 3, pitch = wide ? 21 : compact ? 16 : 17;
     if (draw) {
       draw_matrix(x, WEEKDAY_Y, MATRIX_DIGITS_5X5[d / 10], 5, 5, px, 6, px - 1, 5, ink);
       draw_matrix(x + pitch, WEEKDAY_Y, MATRIX_DIGITS_5X5[d % 10], 5, 5, px, 6, px - 1, 5, ink);
@@ -1246,7 +1274,7 @@ static const char DEGREE_BITS[] =
 #define RANGE_DIGIT_W 13      // the digits' smallest size (they grow when the numbers are short)
 #define RANGE_DIGIT_H 28  // (range_digit_h(RANGE_DIGIT_W))
 #define RANGE_DIGIT_W_MAX 18  // (38 px tall)
-#define RANGE_LOW_X 6     // the low's slot (each RANGE_SLOT_W wide, clear of corner brackets)
+#define RANGE_LOW_X SIDE_MARGIN     // the low's slot (each RANGE_SLOT_W wide, clear of corner brackets)
 #define RANGE_HIGH_X 56   // the high's
 #define RANGE_FEELS_X 106 // and the feels-like temperature's
 #define RANGE_DIV_X 53    // the dividers between them
@@ -1504,8 +1532,9 @@ static int s_range_ink_top = -1;     // and its top row (marks included), or -1
 #define TIME_SIG_X 100
 
 static void draw_temperature_range(void) {
-  const bool valid = range_valid(), feels_valid = weather_valid() && s_weather.has_feels;
-  const int lo = s_weather.temp_min, hi = s_weather.temp_max, feels = s_weather.feels;
+  int lo = 0, hi = 0;
+  const bool valid = range_today(&lo, &hi), feels_valid = weather_valid() && s_weather.has_feels;
+  const int feels = s_weather.feels;
   const int w = font_active() ? RANGE_DIGIT_W : range_digit_w(lo, hi, feels, valid, feels_valid);
   const FontGroup g = font_active() ? range_group(lo, hi, feels, valid, feels_valid) : FG_RANGE;
   // (and where their ink ends at the bottom: the battery stands on the same row)
@@ -1732,11 +1761,11 @@ static void draw_weather_box(void) {
   const int temp = display_temp(s_weather.temp), v = abs(temp);
   const bool neg = valid && temp < 0;
   // The picture in the middle of the room between the day of the month and the temperature (at
-  // least 3 px from each).
+  // least 4 px from the day, 3 from the temperature's box, whose first digit's ink may start later).
   const int date_end = month_day(false), start = top_temp_start();
-  int icon_x = (date_end + start - 26) / 2;
+  int icon_x = (date_end + start - 26 + 1) / 2;
   if (icon_x > start - 3 - 26) icon_x = start - 3 - 26;
-  if (icon_x < date_end + 3) icon_x = date_end + 3;
+  if (icon_x < date_end + 4) icon_x = date_end + 4;
   char text[6];
   if (valid) snprintf(text, sizeof(text), "%d", font_active() ? temp : v);
   else snprintf(text, sizeof(text), "--");
@@ -1894,8 +1923,8 @@ static bool saved_ink_of(int y0, const GColor *strong, int *l, int *t, int *r, i
 // Everything on the white LCD panel, drawn straight into the framebuffer.
 static void draw_lcd(void) {
   use_digits(AREA_DAY);
-  if (font_active()) {  // centred on the indicators' row (2 px left: the letters have side bearings)
-    font_draw_text(FG_WEEKDAY, DAYS[s_now.tm_wday], weekday_x() - 2, 0, font_weekday_base(), ALIGN_LEFT,
+  if (font_active()) {  // centred on the indicators' row (by its ink: the letters have side bearings)
+    font_draw_text(FG_WEEKDAY, DAYS[s_now.tm_wday], font_weekday_x(), 0, font_weekday_base(), ALIGN_LEFT,
                    s_col[COL_WEEKDAY], DENSITY_FULL);
   } else if (modern_row()) {
     draw_seg14_text(weekday_x(), WEEKDAY_Y, 17, BOX_BOTTOM - BOX_TOP, 19, DAYS[s_now.tm_wday], s_col[COL_WEEKDAY]);
@@ -2053,7 +2082,8 @@ static void draw_status_row(GContext *ctx) {
   // Then the step count, 8 px after the rain, ending at least 8 px before Bluetooth (off), the P or
   // the time's steady right edge: in full if it fits (the rain's size if not), else short (5.2K, 12K);
   // last, short without its feet; with no room at all, no count.
-  const int st_right = s_time_right >= 0 ? s_time_right + 1 : TIME_RIGHT;  // (exclusive)
+  // (exclusive; not past the margin, where a font's faint edge may reach)
+  const int st_right = s_time_right >= 0 && s_time_right < TIME_RIGHT ? s_time_right + 1 : TIME_RIGHT;
   const int s_left = rain_shown() ? s_rain_right + 8 : STATUS_LEFT;
   // In 12-hour time after noon, a P pill right-aligned with the time.
   const int pcap = BEZEL_CAP[BG_SMALL], ph = pcap + 6, pw = bezel_text_width(BG_SMALL, "P") + 8;
@@ -2137,7 +2167,8 @@ static void draw_icon_2x(int x, int y, const char *const *rows, int n, GColor c,
   }
 }
 
-#define HR_GAP 6  // the heart rate's least distance from the divider
+#define HR_GAP 6   // the heart rate's distance from the divider, as from the screen's edge
+#define HR_GAP3 3  // and three digits' least one, so that they keep their font
 
 // A font glyph's inked columns, from its bitmap's left: [*l, *r], or false if blank.
 static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
@@ -2154,8 +2185,8 @@ static bool glyph_ink(FontGroup g, const uint8_t *e, int *l, int *r) {
 }
 
 // The heart rate's digits at a size (a font group, or the 7-segment digits' width). With `tight`
-// (fonts), each glyph's ink 2 px after the last one's, instead of by their advances.
-static void draw_hr_digits(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base,
+// (fonts), each glyph's ink 2 px (1) or 1 px (2) after the last one's, instead of by their advances.
+static void draw_hr_digits(const char *text, bool font, FontGroup g, int w, int tight, int x, int base,
                                 GColor ink) {
   if (!font) {
     s_solid_digits = true;
@@ -2168,7 +2199,7 @@ static void draw_hr_digits(const char *text, bool font, FontGroup g, int w, bool
     const uint8_t *e = font_glyph(g, *p);
     if (!e) continue;
     int gl, gr;
-    if (tight && ink_end < (1 << 14) && glyph_ink(g, e, &gl, &gr)) x = ink_end + 2 - gl - (int8_t)e[3];
+    if (tight && ink_end < (1 << 14) && glyph_ink(g, e, &gl, &gr)) x = ink_end + 3 - tight - gl - (int8_t)e[3];
     draw_glyph(g, e, x + (int8_t)e[3], base - font_height(g), ink, DENSITY_FULL);
     if (glyph_ink(g, e, &gl, &gr)) ink_end = x + (int8_t)e[3] + gr + 1;
     x += e[2];
@@ -2177,7 +2208,7 @@ static void draw_hr_digits(const char *text, bool font, FontGroup g, int w, bool
 
 // A try-out on the LCD's background in the saved rectangle: the ink's box, wiped again after.
 typedef struct { int l, t, r, b; bool any; } InkBox;
-static InkBox try_hr_digits(const char *text, bool font, FontGroup g, int w, bool tight, int x, int base, int y0,
+static InkBox try_hr_digits(const char *text, bool font, FontGroup g, int w, int tight, int x, int base, int y0,
                           GColor ink) {
   InkBox k;
   save_rect(y0, false);
@@ -2190,7 +2221,7 @@ static InkBox try_hr_digits(const char *text, bool font, FontGroup g, int w, boo
 // Right of the low / high / feels-like, under the time: the latest heart rate in big digits like
 // theirs, with the heart 4 px over them on the right edge (no reading: --). Placed by their ink, as
 // drawn (tried out, measured and wiped, then drawn in place): the digits' bottom on the low / high /
-// feels-like digits' bottom row, at least HR_GAP px clear of the divider. The largest size that
+// feels-like digits' bottom row, at least HR_GAP (three: HR_GAP3) px clear of the divider. The largest size that
 // fits (in a font, also with its glyphs set closer, by their ink); failing that, the smallest, set
 // closer. Centred (by their solid ink) in the room three digits fill, or with three digits on the
 // right edge.
@@ -2205,7 +2236,7 @@ static void draw_heart_rate(GContext *ctx) {
   bool font = font_active();
   if (!(s_fb = graphics_capture_frame_buffer(ctx))) return;
   const int bottom = s_range_ink_bottom > 0 ? s_range_ink_bottom : row3_base(RANGE_DIGIT_H) - 1;
-  const int min_left = ROW3_DIV_X + 2 + HR_GAP, max_right = STEPS_COL_RIGHT;
+  const int min_left = ROW3_DIV_X + 2 + (s_hr >= 100 ? HR_GAP3 : HR_GAP), max_right = STEPS_COL_RIGHT;
   const int y0 = ROW3_LINE_Y;  // the saved rows: the panel's
   const int px = SAVE_X + 2, pbase = y0 + 54;  // where it's tried out (on screen in the panel's rows)
   // The sizes, largest first: the font groups with digits, or the 7-segment widths.
@@ -2213,13 +2244,13 @@ static void draw_heart_rate(GContext *ctx) {
   // failing those too, the smallest of them.)
   static const FontGroup GROUPS[] = { FG_RANGE, FG_DATE, FG_WEEKDAY };
   int size = -1;
-  bool tight = false;
+  int tight = 0;
   InkBox k = { 0 };
   for (int pass = 0; pass < 3 && size < 0; pass++) {
     if (pass > 0) font = false;
     const int sizes = font ? (int)ARRAY_LENGTH(GROUPS) : RANGE_DIGIT_W - 7 + 1;
     for (int i = pass == 2 ? sizes - 1 : 0; i < sizes && size < 0; i++) {
-      for (int t = 0; t <= (font ? 1 : 0); t++) {
+      for (int t = 0; t <= (font ? 2 : 0); t++) {
         k = try_hr_digits(text, font, GROUPS[font ? i : 0], RANGE_DIGIT_W - (font ? 0 : i), t, px, pbase, y0, ink);
         if (!k.any) break;
         if (k.r - k.l <= max_right - min_left || pass == 2) { size = i, tight = t; break; }
@@ -2319,7 +2350,7 @@ static void request_weather(void) {
 // recent. Each request wakes the phone app for a location fix and a web request.
 static void refresh_weather_if_needed(void) {
   if (!s_connected) return;
-  // A recent reading is enough, except when the high and low on screen belong to yesterday.
+  // A recent reading is enough, except when it has no low and high for today.
   if (range_valid() && time(NULL) - s_weather.updated < (WEATHER_REFRESH_MIN - 5) * 60) return;
   request_weather();
 }
@@ -2454,6 +2485,13 @@ static void inbox_handler(DictionaryIterator *iter, void *context) {
       changed |= (time_t)tuple_int(t) != s_weather.sun[i];
       s_weather.sun[i] = (time_t)tuple_int(t);
     }
+    Tuple *lo2 = dict_find(iter, MESSAGE_KEY_TempMin2), *hi2 = dict_find(iter, MESSAGE_KEY_TempMax2);
+    const uint8_t has_next = lo2 && hi2 ? 1 : 0;
+    const int16_t next_min = has_next ? (int16_t)tuple_int(lo2) : 0, next_max = has_next ? (int16_t)tuple_int(hi2) : 0;
+    changed |= has_next != s_weather.has_next || next_min != s_weather.next_min || next_max != s_weather.next_max;
+    s_weather.has_next = has_next;
+    s_weather.next_min = next_min;
+    s_weather.next_max = next_max;
     Tuple *feels = dict_find(iter, MESSAGE_KEY_FeelsLike);  // tenths of a degree Celsius
     const uint8_t has_feels = feels ? 1 : 0;
     const int16_t feels_value = feels ? (int16_t)tuple_int(feels) : 0;
@@ -2656,6 +2694,7 @@ static void init(void) {
   if (s_weather.condition >= WX_COUNT) s_weather.condition = WX_NONE;
   if (s_weather.rain > 101) s_weather.rain = 0;
   if (s_weather.has_feels > 1) s_weather.has_feels = 0;
+  if (s_weather.has_next > 1) s_weather.has_next = 0;
   s_colors.enabled = 0;
   memcpy(s_colors.argb, COLOR_DEFAULTS, sizeof(s_colors.argb));
   // (Only data of the colours' own size: the key once held Settings by mistake.)

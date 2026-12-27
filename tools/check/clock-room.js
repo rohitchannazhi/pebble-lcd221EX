@@ -1,6 +1,6 @@
 // The time's room on all four sides: its ink box (hours, colon, minutes and unlit segments), the gap to the
 // status row above and to the bottom bar's plate or border below (>= 4; 8 and 7-8 in the segment styles),
-// and its left and right margins (4 px each in the segment styles). Spec: CustomColors 1, ColHours 0x0000FF,
+// and its left and right margins (6 px each in the segment styles). Spec: CustomColors 1, ColHours 0x0000FF,
 // ColMinutes 0xFF00FF, ColColon 0xFF0000, ColUnlit 0x55AAAA, ColRules and ColChg 0xAA00FF.
 // Usage: node clock-room.js RAW.json
 const {chromium}=require('playwright');const fs=require('fs');

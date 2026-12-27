@@ -1,7 +1,7 @@
 // Phone-side code (runs in the Pebble app): the settings page (Clay) and the
 // weather fetch. Weather comes from Open-Meteo using the phone's location and is
 // sent to the watch as the "Temp" app message, with today's low and high as "TempMin" and
-// "TempMax", all in tenths of a degree Celsius (the watch picks Celsius or Fahrenheit), with a
+// "TempMax" (and tomorrow's, with a 2), all in tenths of a degree Celsius (the watch picks Celsius or Fahrenheit), with a
 // picture for the weather ("Condition") and today's and tomorrow's sunrise and sunset (Unix
 // times); the watch asks for a refresh with "RequestWeather". Clay delivers the settings itself.
 
@@ -65,13 +65,15 @@ function fetchWeather(minAgeMs) {
         };
         // Feels like: the temperature with the wind chill, or the heat and humidity, counted in.
         if (typeof cur.apparent_temperature === 'number') msg.FeelsLike = Math.round(cur.apparent_temperature * 10);
+        // Today's low and high, and tomorrow's: the watch shows those from midnight on.
         var daily = data.daily;
-        var lo = daily && daily.temperature_2m_min && daily.temperature_2m_min[0];
-        var hi = daily && daily.temperature_2m_max && daily.temperature_2m_max[0];
-        if (typeof lo === 'number' && typeof hi === 'number') {
-          msg.TempMin = Math.round(lo * 10);
-          msg.TempMax = Math.round(hi * 10);
-        }
+        ['', '2'].forEach(function (suffix, day) {
+          var lo = daily && daily.temperature_2m_min && daily.temperature_2m_min[day];
+          var hi = daily && daily.temperature_2m_max && daily.temperature_2m_max[day];
+          if (typeof lo !== 'number' || typeof hi !== 'number') return;
+          msg['TempMin' + suffix] = Math.round(lo * 10);
+          msg['TempMax' + suffix] = Math.round(hi * 10);
+        });
         // The chance of rain in the next hour: the higher of this hour's and the next one's.
         var rain = data.hourly && data.hourly.precipitation_probability;
         if (rain && rain.length) {
